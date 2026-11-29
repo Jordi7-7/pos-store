@@ -15,8 +15,7 @@ import {
   EXPENSE_SELECT,
   REFUND_RELATIONS,
   REFUND_SELECT,
-  SALE_RELATIONS,
-  SALE_SELECT,
+  loadSessionSales,
 } from './cash-session-details.loaders';
 import {
   toAmount,
@@ -55,15 +54,7 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
     });
 
     const [sales, expenses, refunds] = await Promise.all([
-      this.sales.find({
-        where: { cashSessionId: sessionId, tenantId },
-        withDeleted: true,
-        select: SALE_SELECT,
-        relations: SALE_RELATIONS,
-        // Una consulta por relación: un solo JOIN multiplicaría filas (pagos × ítems × atributos) por venta
-        relationLoadStrategy: 'query',
-        order: { createdAt: 'DESC' },
-      }),
+      loadSessionSales(this.sales.manager, tenantId, sessionId),
       this.expenses.find({
         where: { cashSessionId: sessionId, tenantId },
         select: EXPENSE_SELECT,
@@ -80,10 +71,7 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
     ]);
 
     const totals = summarizeCashSession({
-      sales: sales.map((sale) => ({
-        total: sale.total,
-        payments: sale.payments ?? [],
-      })),
+      sales,
       expenseAmounts: expenses.map((expense) => expense.amount),
       refunds: refunds.map((refund) => ({
         paymentMethod: refund.paymentMethod,
