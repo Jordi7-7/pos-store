@@ -7,6 +7,9 @@ import { InventoryMovementReason } from '../../../../../common/enums/inventory-m
 import { InventoryMovementType } from '../../../../../common/enums/inventory-movement-type.enum';
 import { RefundItem } from '../../../domain/entities/refund-item.entity';
 import { Sale } from '../../../domain/entities/sale.entity';
+import { SalePayment } from '../../../domain/entities/sale-payment.entity';
+import { resolveRefundMethod } from '../../../domain/services/payment-method-rules';
+import { paymentMethodsByCode } from '../../services/payment-methods';
 import { CashSession } from '../../../domain/entities/cash-session.entity';
 import { CashSessionStatus } from '../../../domain/enums/cash-session-status.enum';
 import { findBranchOrFail } from '../../../../branches/application/services/branch-lookup';
@@ -116,6 +119,10 @@ export class ProcessRefundHandler implements ICommandHandler<ProcessRefundComman
         throw error;
       }
 
+      const methods = await paymentMethodsByCode(transactionalManager, tenantId);
+      const salePayments = await transactionalManager.getRepository(SalePayment).find({ where: { saleId } });
+      const refundMethod = resolveRefundMethod(command.paymentMethod, methods, new Set(salePayments.map((payment) => payment.paymentMethod)));
+
       const refundItemsToSave: RefundItem[] = [];
       const inventoryMovements: InventoryMovement[] = [];
 
@@ -167,6 +174,7 @@ export class ProcessRefundHandler implements ICommandHandler<ProcessRefundComman
       refund.cashSessionId = cashSessionId;
       refund.totalRefunded = plan.totalRefunded;
       refund.reason = reason;
+      Object.assign(refund, refundMethod);
       refund.userId = userId || null;
       refund.items = refundItemsToSave;
 

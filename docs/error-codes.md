@@ -96,6 +96,12 @@ Forma de toda respuesta de error:
 | `ONBOARDING_UNAUTHORIZED` | 401 | auth | No autorizado | — |
 | `OWNER_ONLY_EDITS_SELF` | 403 | users | Solo el propietario puede modificar su propia cuenta. | — |
 | `PAYLOAD_TOO_LARGE` | 413 | media | La imagen supera el tamaño máximo de {Math.round(maxBytes / 1024 / 1024)} MB. | — |
+| `PAYMENT_METHOD_INACTIVE` | 400 (DomainError) | sales | El método de pago "{method.name}" está desactivado. | — |
+| `PAYMENT_METHOD_LOCKED` | 400 (DomainError) | sales | El efectivo no se puede desactivar ni exigir referencia. | — |
+| `PAYMENT_METHOD_NAME_TAKEN` | 400 (DomainError) | sales | Ya existe un método de pago llamado "{name}". | `name` |
+| `PAYMENT_METHOD_NOT_FOUND` | 404 | sales | Método de pago no encontrado. | `id` |
+| `PAYMENT_METHOD_ORDER_STALE` | 409 | sales | La lista de métodos cambió mientras la ordenabas; recárgala y vuelve a intentarlo. | `problem` |
+| `PAYMENT_REFERENCE_REQUIRED` | 400 (DomainError) | sales | Escribe el número de referencia del pago con "{method.name}". | — |
 | `PERMISSION_DENIED` | 403 | auth, products | No tienes permisos suficientes para realizar esta acción. | — |
 | `PERMISSION_ESCALATION` | 403 | common | No puedes otorgar ni administrar permisos que tú no tienes. | `missing` |
 | `PIN_ALREADY_IN_USE` | 409 | users | Ese PIN ya está en uso por otro usuario. | — |
@@ -137,7 +143,7 @@ Forma de toda respuesta de error:
 | `USER_NOT_AUTHENTICATED` | 403 | auth, common | Usuario no autenticado o no válido para {actionDescription}. | — |
 | `USER_NOT_FOUND` | 401, 404 | auth, sales, users | Usuario no encontrado | `targetUserId` |
 | `USER_NOT_VALID` | 403 | common | Usuario no válido para {actionDescription}. | — |
-| `VALIDATION_FAILED` | 400 | batches | Tipo de lote no válido: {unknown.join(', ')}. | `originTypes` |
+| `VALIDATION_FAILED` | 400 | batches, products | Cada foto necesita un producto o una variante, no ambos. | `originTypes` |
 | `VARIANTS_REQUIRED` | 400 | products | Un producto variable debe tener al menos una variante. | — |
 | `VARIANT_ATTRIBUTES_INCONSISTENT` | 400 | products | Una variante no puede tener dos valores del mismo atributo (por ejemplo, dos tallas). | `problem` |
 | `VARIANT_HAS_STOCK` | 409 | products | No se puede eliminar la variante porque tiene existencias activas o saldos negativos en inventario. Todas las cantidades deben estar en 0. | — |

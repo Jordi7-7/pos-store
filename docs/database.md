@@ -51,8 +51,9 @@ PostgreSQL 16. El esquema **solo cambia por migraciones** (`synchronize` está d
 | `customers` | Clientes; existe siempre el **CONSUMIDOR FINAL** (documento `9999999999999`), comprador por defecto, intocable |
 | `cash_registers` | Cajas por sucursal; `next_invoice_number` (la fila se bloquea al numerar facturas) |
 | `cash_sessions` | Turnos de caja (`OPEN`/`CLOSED`), saldo de apertura/cierre, `expected_balance`, `difference` |
-| `sales`, `sale_items`, `sale_payments` | Ventas, sus líneas (con costo FIFO y descuentos prorrateados) y sus pagos (`EFECTIVO`/`TARJETA`). `invoice_number` formato `SSS-CCC-NNNNNNNNN`; `client_request_id` para idempotencia |
-| `refunds`, `refund_items` | Devoluciones (restan efectivo de la caja del turno en que se hacen) |
+| `sales`, `sale_items`, `sale_payments` | Ventas, sus líneas (con costo FIFO y descuentos prorrateados) y sus pagos (código del método y, copiados al cobrar, su nombre y tipo). `invoice_number` formato `SSS-CCC-NNNNNNNNN`; `client_request_id` para idempotencia |
+| `payment_methods` | Métodos de pago de cada tienda: código estable, nombre, tipo (`CASH`, `CARD`, `TRANSFER`, `OTHER`), si pide referencia, activo y orden. Solo hay un método `CASH` (`EFECTIVO`). No se borran: se desactivan |
+| `refunds`, `refund_items` | Devoluciones, con el método por el que se devolvió el dinero; solo las de tipo `CASH` restan de la caja del turno en que se hacen |
 | `expenses` | Gastos de caja |
 
 `migrations` es la tabla de control de TypeORM.
@@ -71,6 +72,7 @@ PostgreSQL 16. El esquema **solo cambia por migraciones** (`synchronize` está d
 | `cash_registers` | `IDX_cash_registers_tenant_branch_code` | Código de caja único por sucursal |
 | `cash_sessions` | `UQ_cash_sessions_open_per_register` | **Una sola sesión abierta por caja** |
 | `sales` | `IDX_sales_tenant_invoice_number` | Folio único por tienda |
+| `payment_methods` | `UQ_payment_methods_tenant_code`, `UQ_payment_methods_tenant_name_ci` | Código y nombre (sin distinguir mayúsculas) únicos por tienda |
 | `sales` | `UQ_sales_tenant_client_request` | `(tenant_id, client_request_id)` cuando no es nulo: impide duplicar una venta reintentada |
 
 Los traductores de violaciones únicas a errores de negocio están en `src/common/errors/database-errors.ts` (`isUniqueViolation`) y `src/modules/products/application/services/sku-conflict.ts` (`translatingSkuConflict`).

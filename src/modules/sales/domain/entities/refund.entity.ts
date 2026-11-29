@@ -7,6 +7,7 @@ import { CashSession } from './cash-session.entity';
 import { User } from '../../../users/domain/entities/user.entity';
 import { ColumnNumericTransformer } from '../../../../common/database/numeric-transformer';
 import { RefundItem } from './refund-item.entity';
+import { PaymentMethodType } from '../enums/payment-method-type.enum';
 
 @Entity('refunds')
 export class Refund extends BaseEntity {
@@ -49,6 +50,17 @@ export class Refund extends BaseEntity {
 
   @Column()
   reason: string;
+
+  /** Cómo se devolvió el dinero (código del método). Nulo solo en datos de una versión anterior: fue en efectivo. */
+  @Column({ name: 'payment_method', type: 'varchar', nullable: true })
+  paymentMethod: string | null;
+
+  /** Nombre y tipo que tenía el método en ese momento: cambiar la configuración no reescribe el historial. Nulos solo en datos escritos por una versión anterior. */
+  @Column({ name: 'payment_method_name', type: 'varchar', length: 40, nullable: true })
+  paymentMethodName: string | null;
+
+  @Column({ name: 'payment_method_type', type: 'varchar', nullable: true })
+  paymentMethodType: PaymentMethodType | null;
 
   @Column({ name: 'user_id', type: 'uuid', nullable: true })
   userId: string | null;

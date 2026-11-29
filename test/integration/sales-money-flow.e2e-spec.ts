@@ -350,6 +350,8 @@ describe('Flujo de dinero: venta, devolución y cierre de caja', () => {
         cardSales: 0,
         totalExpenses: 5,
         totalRefunds: 10,
+        cashRefunds: 10,
+        methods: [{ code: 'EFECTIVO', name: 'Efectivo', type: 'CASH', sales: 30, refunds: 10 }],
         salesCount: 1,
         expensesCount: 1,
         refundsCount: 1,

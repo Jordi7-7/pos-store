@@ -6,6 +6,7 @@ import { Tenant } from '../../../../tenants/domain/entities/tenant.entity';
 import { User } from '../../../../users/domain/entities/user.entity';
 import { Branch } from '../../../../branches/domain/entities/branch.entity';
 import { HashService } from '../../../services/hash.service';
+import { ensureDefaultPaymentMethods } from '../../../../sales/application/services/payment-methods';
 import { Supplier } from '../../../../purchases/domain/entities/supplier.entity';
 import { Customer } from '../../../../customers/domain/entities/customer.entity';
 import { ADMIN_PERMISSIONS, CASHIER_PERMISSIONS, MANAGER_PERMISSIONS } from '../../../domain/default-roles';
@@ -64,6 +65,7 @@ export class OnboardTenantHandler implements ICommandHandler<OnboardTenantComman
       const branch = await this.createBranch(manager, tenant, command);
       const owner = await this.createOwner(manager, tenant, branch, command, username, email);
       await this.seedDefaultRoles(manager, tenant.id);
+      await ensureDefaultPaymentMethods(manager, tenant.id);
       await this.seedDefaultSupplier(manager, tenant.id);
       await manager.save(this.consumerFinalFor(tenant.id));
 

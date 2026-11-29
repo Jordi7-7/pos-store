@@ -9,6 +9,12 @@ import { SalePayment } from './domain/entities/sale-payment.entity';
 import { Expense } from './domain/entities/expense.entity';
 import { Refund } from './domain/entities/refund.entity';
 import { RefundItem } from './domain/entities/refund-item.entity';
+import { TenantPaymentMethod } from './domain/entities/tenant-payment-method.entity';
+import { CreatePaymentMethodHandler } from './application/commands/create-payment-method/create-payment-method.handler';
+import { UpdatePaymentMethodHandler } from './application/commands/update-payment-method/update-payment-method.handler';
+import { ReorderPaymentMethodsHandler } from './application/commands/reorder-payment-methods/reorder-payment-methods.handler';
+import { GetPaymentMethodsHandler } from './application/queries/get-payment-methods/get-payment-methods.handler';
+import { PaymentMethodsController } from './infrastructure/controllers/payment-methods.controller';
 import { ProcessSaleHandler } from './application/commands/process-sale/process-sale.handler';
 import { OpenCashSessionHandler } from './application/commands/open-cash-session/open-cash-session.handler';
 import { CloseCashSessionHandler } from './application/commands/close-cash-session/close-cash-session.handler';
@@ -41,10 +47,11 @@ import { CashRegistersController } from './infrastructure/controllers/cash-regis
       Expense,
       Refund,
       RefundItem,
+      TenantPaymentMethod,
     ]),
     CqrsModule,
   ],
-  controllers: [SalesController, CashRegistersController],
+  controllers: [SalesController, CashRegistersController, PaymentMethodsController],
   providers: [
     ProcessSaleHandler,
     OpenCashSessionHandler,
@@ -64,6 +71,10 @@ import { CashRegistersController } from './infrastructure/controllers/cash-regis
     CreateCashRegisterHandler,
     UpdateCashRegisterHandler,
     AssignUsersToCashRegisterHandler,
+    CreatePaymentMethodHandler,
+    UpdatePaymentMethodHandler,
+    ReorderPaymentMethodsHandler,
+    GetPaymentMethodsHandler,
   ],
 })
 export class SalesModule {}

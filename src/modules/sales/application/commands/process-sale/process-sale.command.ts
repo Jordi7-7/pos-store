@@ -1,5 +1,3 @@
-import { PaymentMethod } from '../../../domain/entities/sale-payment.entity';
-
 export interface SaleItemInput {
   variantId: string;
   quantity: number;
@@ -10,7 +8,8 @@ export interface SaleItemInput {
 }
 
 export interface SalePaymentInput {
-  paymentMethod: PaymentMethod;
+  /** Código de un método de pago de la tienda. */
+  paymentMethod: string;
   amount: number;
   referenceNumber?: string;
 }

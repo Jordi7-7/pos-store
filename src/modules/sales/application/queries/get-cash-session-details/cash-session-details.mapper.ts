@@ -5,6 +5,7 @@ import { Refund } from '../../../domain/entities/refund.entity';
 import { PaymentMethod } from '../../../domain/entities/sale-payment.entity';
 import { Sale } from '../../../domain/entities/sale.entity';
 import { CONSUMER_FINAL_NAME } from '../../../../customers/domain/consumer-final';
+import { readPaymentSnapshot } from '../../../domain/services/payment-method-rules';
 
 const DEFAULT_CUSTOMER_NAME = CONSUMER_FINAL_NAME;
 const UNSPECIFIED_USER = 'Sin especificar';
@@ -37,7 +38,7 @@ export function toSaleDetail(sale: Sale) {
     userName: sale.user?.name || UNSPECIFIED_USER,
     totalItems: items.reduce((total, item) => total + Number(item.quantity || 0), 0),
     paymentMethod: sale.payments?.[0]?.paymentMethod || PaymentMethod.EFECTIVO,
-    payments: sale.payments,
+    payments: (sale.payments ?? []).map((payment) => ({ ...payment, ...readPaymentSnapshot(payment) })),
     items: sale.items,
     user: sale.user ? { id: sale.user.id, name: sale.user.name } : undefined,
     customer: sale.customer
@@ -62,6 +63,7 @@ export function toRefundDetail(refund: Refund) {
     id: refund.id,
     reason: refund.reason,
     totalRefunded: amount(refund.totalRefunded),
+    ...readPaymentSnapshot(refund),
     createdAt: refund.createdAt,
     userName: refund.user?.name || UNSPECIFIED_USER,
     sale: refund.sale ? { id: refund.sale.id, invoiceNumber: refund.sale.invoiceNumber } : undefined,

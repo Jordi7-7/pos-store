@@ -21,7 +21,8 @@ Contexto y reglas para cualquier sesión de trabajo en este repositorio. **Léel
 - **Cero `any`** en código nuevo; el lint estricto no se silencia. La deuda heredada (`eslint-suppressions.json`) solo baja (`pnpm lint:prune`): al tocar un archivo con supresiones, no añadas más.
 - **Arquitectura pragmática de tres capas (a diferencia del front):** las entidades TypeORM viven en `domain/` y los handlers usan los repositorios de TypeORM directamente; no hay puertos. Es una decisión consciente, no una infracción: lo que se vigila es que `domain` no dependa de `application`/`infrastructure` y que `application` no importe `infrastructure/dtos` (`architecture.spec.ts`). Las reglas de negocio no triviales van como funciones puras en `domain/`.
 - **Estados como `varchar` en la BD**, `enum` solo en el código (el dueño rechazó enums de Postgres). Columnas con enum de TS: `type: 'varchar'` explícito.
-- **Dinero con `Money`** (centavos exactos), nunca `number` con flotantes. Devoluciones de ventas con tarjeta siguen restando efectivo de la caja (decisión actual).
+- **Dinero con `Money`** (centavos exactos), nunca `number` con flotantes.
+- **Métodos de pago por tienda** (`payment_methods`, tipos `CASH`, `CARD`, `TRANSFER`, `OTHER`): solo el efectivo afecta a la caja y da vuelto. Al devolver se elige por dónde sale el dinero (sin indicarlo, efectivo). Cada cobro y devolución guarda el nombre y el tipo del método.
 - **Sucursales:** quien no es propietario necesita asignación explícita; el propietario (`isOwner`) lo puede todo. Cualquier cajero asignado a una caja puede usar su turno abierto. El cajero puede cambiar el precio a mano.
 - **Nadie concede más permisos de los que tiene** (`PERMISSION_ESCALATION`).
 - **SKU** en MAYÚSCULAS y recortado en todo el sistema (`normalizeSku`); SKU base único por tienda; el SKU base no puede coincidir con el SKU de una variante de otro producto.

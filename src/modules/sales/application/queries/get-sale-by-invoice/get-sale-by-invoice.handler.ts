@@ -3,6 +3,7 @@ import { HttpStatus } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { GetSaleByInvoiceQuery } from './get-sale-by-invoice.query';
+import { readPaymentSnapshot } from '../../../domain/services/payment-method-rules';
 import { Sale } from '../../../domain/entities/sale.entity';
 import { Refund } from '../../../domain/entities/refund.entity';
 import { SaleStatus } from '../../../../../common/enums/sale-status.enum';
@@ -86,7 +87,8 @@ export class GetSaleByInvoiceHandler implements IQueryHandler<GetSaleByInvoiceQu
       user: sale.user ? { id: sale.user.id, name: sale.user.name } : null,
       payments: sale.payments.map((payment) => ({
         id: payment.id,
-        paymentMethod: payment.paymentMethod,
+        ...readPaymentSnapshot(payment),
+        referenceNumber: payment.referenceNumber,
         amount: Number(payment.amount),
       })),
       refunds: existingRefunds.map((refund) => ({
@@ -94,6 +96,7 @@ export class GetSaleByInvoiceHandler implements IQueryHandler<GetSaleByInvoiceQu
         createdAt: refund.createdAt,
         reason: refund.reason,
         totalRefunded: Number(refund.totalRefunded),
+        ...readPaymentSnapshot(refund),
         user: refund.user ? { id: refund.user.id, name: refund.user.name } : null,
         items: refund.items.map((item) => ({
           id: item.id,

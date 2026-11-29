@@ -28,11 +28,15 @@ import { ErrorCode } from '../../../../../common/errors/error-codes';
 import { resolveSaleTime } from '../../../domain/services/sale-timing';
 import { isUniqueViolation } from '../../../../../common/errors/database-errors';
 import { Money } from '../../../../../common/domain/money';
+import { resolveSalePayment } from '../../../domain/services/payment-method-rules';
+import { paymentMethodsByCode } from '../../services/payment-methods';
 
 interface PricedSale {
   pricing: SalePricing;
   payments: SalePaymentInput[];
 }
+
+type ResolvedPayment = ReturnType<typeof resolveSalePayment> & { amount: number };
 
 @CommandHandler(ProcessSaleCommand)
 export class ProcessSaleHandler implements ICommandHandler<ProcessSaleCommand> {
@@ -147,6 +151,11 @@ export class ProcessSaleHandler implements ICommandHandler<ProcessSaleCommand> {
       actionDescription: 'registrar ventas',
     });
 
+    // Antes de numerar y mover stock: un método inválido rechaza la venta sin tocar nada
+    const methods = await paymentMethodsByCode(manager, tenantId);
+    const offline = command.occurredAt !== undefined;
+    const payments = priced.payments.map((payment) => ({ ...resolveSalePayment(payment, methods, { offline }), amount: payment.amount }));
+
     const invoiceNumber = await reserveInvoiceNumber(manager, { tenantId, branchId, cashSession });
     const buyerId = await this.resolveBuyerId(manager, tenantId, customerId);
 
@@ -154,7 +163,7 @@ export class ProcessSaleHandler implements ICommandHandler<ProcessSaleCommand> {
     const soldAt = resolveSaleTime(command.occurredAt, cashSession.openedAt, new Date());
     const { items, movements } = await this.sellItems(manager, command, priced.pricing, soldAt);
 
-    const sale = this.buildSale(command, cashSessionId, invoiceNumber, buyerId, priced, items, soldAt);
+    const sale = this.buildSale(command, cashSessionId, invoiceNumber, buyerId, priced.pricing, payments, items, soldAt);
     const savedSale = await manager.getRepository(Sale).save(sale);
     await manager.getRepository(InventoryMovement).save(movements); // kardex
 
@@ -252,8 +261,16 @@ export class ProcessSaleHandler implements ICommandHandler<ProcessSaleCommand> {
     return { items: saleItems, movements };
   }
 
-  private buildSale(command: ProcessSaleCommand, cashSessionId: string, invoiceNumber: string, buyerId: string, priced: PricedSale, items: SaleItem[], soldAt?: Date): Sale {
-    const { pricing, payments } = priced;
+  private buildSale(
+    command: ProcessSaleCommand,
+    cashSessionId: string,
+    invoiceNumber: string,
+    buyerId: string,
+    pricing: SalePricing,
+    payments: ResolvedPayment[],
+    items: SaleItem[],
+    soldAt?: Date,
+  ): Sale {
     const hasSaleDiscount = pricing.globalDiscountAmount > 0;
 
     const sale = new Sale();
@@ -275,13 +292,7 @@ export class ProcessSaleHandler implements ICommandHandler<ProcessSaleCommand> {
     sale.status = SaleStatus.COMPLETED;
     sale.userId = command.userId || null;
     sale.items = items;
-    sale.payments = payments.map((p) => {
-      const payment = new SalePayment();
-      payment.paymentMethod = p.paymentMethod;
-      payment.amount = p.amount;
-      payment.referenceNumber = p.referenceNumber || null;
-      return payment;
-    });
+    sale.payments = payments.map((resolved) => Object.assign(new SalePayment(), resolved));
     return sale;
   }
 }

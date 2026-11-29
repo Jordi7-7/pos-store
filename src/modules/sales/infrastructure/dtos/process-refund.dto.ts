@@ -1,4 +1,4 @@
-import { IsOptional, IsUUID, IsNotEmpty, IsArray, ValidateNested, IsNumber, Min, IsString } from 'class-validator';
+import { IsOptional, IsUUID, IsNotEmpty, IsArray, ValidateNested, IsNumber, Min, IsString, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class RefundItemDto {
@@ -32,6 +32,13 @@ export class ProcessRefundDto {
   @IsString()
   @IsNotEmpty()
   reason: string;
+
+  /** Código del método con el que se devuelve el dinero; sin él, efectivo. */
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  paymentMethod?: string;
 
   @IsArray()
   @ValidateNested({ each: true })

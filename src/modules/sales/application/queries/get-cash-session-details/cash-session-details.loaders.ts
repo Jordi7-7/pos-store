@@ -18,7 +18,7 @@ export const SALE_SELECT: FindOptionsSelect<Sale> = {
   createdAt: true,
   customer: { id: true, name: true, identityNumber: true },
   user: { id: true, name: true },
-  payments: { id: true, paymentMethod: true, amount: true },
+  payments: { id: true, paymentMethod: true, paymentMethodName: true, paymentMethodType: true, referenceNumber: true, amount: true },
   items: {
     id: true,
     variantId: true,
@@ -61,6 +61,9 @@ export const REFUND_SELECT: FindOptionsSelect<Refund> = {
   id: true,
   reason: true,
   totalRefunded: true,
+  paymentMethod: true,
+  paymentMethodName: true,
+  paymentMethodType: true,
   createdAt: true,
   user: { id: true, name: true },
   sale: { id: true, invoiceNumber: true },

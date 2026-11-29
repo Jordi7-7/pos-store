@@ -142,6 +142,14 @@ export enum ErrorCode {
   InsufficientPayment = 'INSUFFICIENT_PAYMENT',
   InvalidRefund = 'INVALID_REFUND',
 
+  // Métodos de pago
+  PaymentMethodNotFound = 'PAYMENT_METHOD_NOT_FOUND',
+  PaymentMethodNameTaken = 'PAYMENT_METHOD_NAME_TAKEN',
+  PaymentMethodInactive = 'PAYMENT_METHOD_INACTIVE',
+  PaymentMethodLocked = 'PAYMENT_METHOD_LOCKED',
+  PaymentMethodOrderStale = 'PAYMENT_METHOD_ORDER_STALE',
+  PaymentReferenceRequired = 'PAYMENT_REFERENCE_REQUIRED',
+
   // Media
   MediaNotFound = 'MEDIA_NOT_FOUND',
   InvalidMediaUrl = 'INVALID_MEDIA_URL',

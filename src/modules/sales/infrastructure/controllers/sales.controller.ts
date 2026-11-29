@@ -117,6 +117,7 @@ export class SalesController {
     @Query('page') page?: number,
     @Query('limit') limit?: number,
     @Query('branchId') branchId?: string,
+    @Query('paymentMethod') paymentMethod?: string,
   ) {
     return this.queryBus.execute(new GetSalesPaginatedQuery(
       tenantId,
@@ -127,6 +128,7 @@ export class SalesController {
       branchId || undefined,
       userId,
       isOwner,
+      paymentMethod || undefined,
     ));
   }
 
@@ -235,6 +237,7 @@ export class SalesController {
         dto.cashSessionId,
         dto.reason,
         dto.items,
+        dto.paymentMethod,
       ),
     );
   }

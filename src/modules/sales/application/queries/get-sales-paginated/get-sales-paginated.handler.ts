@@ -39,6 +39,14 @@ export class GetSalesPaginatedHandler implements IQueryHandler<GetSalesPaginated
       salesQuery.andWhere('sale.branchId = :branchId', { branchId: query.branchId });
     }
 
+    if (query.paymentMethod) {
+      // EXISTS y no un JOIN: una venta con dos pagos no debe contar dos veces en la paginación
+      salesQuery.andWhere(
+        'EXISTS (SELECT 1 FROM sale_payments payment WHERE payment.sale_id = sale.id AND payment.payment_method = :paymentMethod AND payment.deleted_at IS NULL)',
+        { paymentMethod: query.paymentMethod },
+      );
+    }
+
     salesQuery
       .select([
         'sale.id',

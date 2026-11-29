@@ -1,5 +1,9 @@
 import { cashDifference, expectedCashBalance, summarizeCashSession } from './cash-closing';
 import { PaymentMethod } from '../entities/sale-payment.entity';
+import { PaymentMethodType } from '../enums/payment-method-type.enum';
+
+/** Un cobro o devolución como lo guardó una versión anterior: solo código e importe. */
+const legacy = (paymentMethod: string | null, amount: number | string) => ({ paymentMethod, paymentMethodName: null, paymentMethodType: null, amount });
 
 describe('expectedCashBalance', () => {
   it('suma apertura y ventas, y resta gastos y devoluciones', () => {
@@ -32,11 +36,11 @@ describe('summarizeCashSession', () => {
   it('separa efectivo y tarjeta, resta devoluciones y suma gastos', () => {
     const totals = summarize({
       sales: [
-        { total: '30.10', payments: [{ paymentMethod: PaymentMethod.EFECTIVO, amount: '10.10' }, { paymentMethod: PaymentMethod.TARJETA, amount: '20' }] },
-        { total: 5, payments: [{ paymentMethod: PaymentMethod.EFECTIVO, amount: 5 }] },
+        { total: '30.10', payments: [legacy(PaymentMethod.EFECTIVO, '10.10'), legacy(PaymentMethod.TARJETA, '20')] },
+        { total: 5, payments: [legacy(PaymentMethod.EFECTIVO, 5)] },
       ],
       expenseAmounts: ['2.50', 1],
-      refundAmounts: ['4'],
+      refunds: [legacy(null, '4')],
     });
 
     expect(totals).toEqual({
@@ -46,25 +50,45 @@ describe('summarizeCashSession', () => {
       cardSales: 20,
       totalExpenses: 3.5,
       totalRefunds: 4,
+      cashRefunds: 4,
+      methods: [
+        { code: 'EFECTIVO', name: 'Efectivo', type: 'CASH', sales: 15.1, refunds: 4 },
+        { code: 'TARJETA', name: 'Tarjeta', type: 'CARD', sales: 20, refunds: 0 },
+      ],
     });
+  });
+
+  it('solo el efectivo entra y sale de la caja; cada método lleva su total', () => {
+    const transfer = (amount: number) => ({ paymentMethod: 'BANCO', paymentMethodName: 'Banco', paymentMethodType: PaymentMethodType.TRANSFER, amount });
+    const totals = summarize({
+      sales: [{ total: 50, payments: [legacy(PaymentMethod.EFECTIVO, 20), transfer(30)] }],
+      expenseAmounts: [],
+      refunds: [transfer(10), legacy(PaymentMethod.EFECTIVO, 5)],
+    });
+
+    expect(totals).toMatchObject({ cashSales: 20, cardSales: 0, totalRefunds: 15, cashRefunds: 5, netSales: 35 });
+    expect(totals.methods).toEqual([
+      { code: 'EFECTIVO', name: 'Efectivo', type: 'CASH', sales: 20, refunds: 5 },
+      { code: 'BANCO', name: 'Banco', type: 'TRANSFER', sales: 30, refunds: 10 },
+    ]);
   });
 
   it('suma importes decimales sin error de coma flotante', () => {
     const totals = summarize({
-      sales: [{ total: 0.3, payments: [{ paymentMethod: PaymentMethod.EFECTIVO, amount: 0.1 }, { paymentMethod: PaymentMethod.EFECTIVO, amount: 0.2 }] }],
+      sales: [{ total: 0.3, payments: [legacy(PaymentMethod.EFECTIVO, 0.1), legacy(PaymentMethod.EFECTIVO, 0.2)] }],
       expenseAmounts: [],
-      refundAmounts: [],
+      refunds: [],
     });
 
     expect(totals.cashSales).toBe(0.3);
   });
 
   it('una venta sin pagos registrados cuenta como efectivo', () => {
-    expect(summarize({ sales: [{ total: 12, payments: [] }], expenseAmounts: [], refundAmounts: [] }).cashSales).toBe(12);
+    expect(summarize({ sales: [{ total: 12, payments: [] }], expenseAmounts: [], refunds: [] }).cashSales).toBe(12);
   });
 
   it('las ventas netas no bajan de cero cuando se devuelve más de lo vendido en la sesión', () => {
-    const totals = summarize({ sales: [{ total: 10, payments: [] }], expenseAmounts: [], refundAmounts: [25] });
+    const totals = summarize({ sales: [{ total: 10, payments: [] }], expenseAmounts: [], refunds: [legacy(null, 25)] });
 
     expect(totals.netSales).toBe(0);
     expect(totals.totalRefunds).toBe(25);

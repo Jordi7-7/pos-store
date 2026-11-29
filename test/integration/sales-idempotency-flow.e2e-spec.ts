@@ -205,7 +205,7 @@ describe('Venta: comprador por defecto e idempotencia', () => {
 
       // Se deshacen migraciones desde la última hasta revertir la del relleno (las posteriores no dependen de ella)
       const backfillApplied = async () => (await db.query(`SELECT 1 FROM migrations WHERE name LIKE 'BackfillConsumerFinalOnSales%'`)).length > 0;
-      for (let undone = 0; undone < 10 && (await backfillApplied()); undone++) {
+      for (let undone = 0; undone < 50 && (await backfillApplied()); undone++) {
         await db.undoLastMigration();
       }
       await db.runMigrations();

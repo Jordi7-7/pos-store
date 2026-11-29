@@ -15,6 +15,7 @@ import { ReportsController } from '../../modules/reports/infrastructure/controll
 import { RolesController } from '../../modules/roles/infrastructure/controllers/roles.controller';
 import { CashRegistersController } from '../../modules/sales/infrastructure/controllers/cash-registers.controller';
 import { SalesController } from '../../modules/sales/infrastructure/controllers/sales.controller';
+import { PaymentMethodsController } from '../../modules/sales/infrastructure/controllers/payment-methods.controller';
 import { TenantsController } from '../../modules/tenants/infrastructure/controllers/tenants.controller';
 import { UsersController } from '../../modules/users/infrastructure/controllers/users.controller';
 
@@ -37,6 +38,7 @@ const CONTROLLERS: readonly ControllerClass[] = [
   DashboardController,
   HealthController,
   MediaController,
+  PaymentMethodsController,
   ProductsController,
   PurchasesController,
   ReportsController,

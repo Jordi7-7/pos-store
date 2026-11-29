@@ -82,10 +82,15 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
     const totals = summarizeCashSession({
       sales: sales.map((sale) => ({
         total: sale.total,
-        payments: (sale.payments ?? []).map((payment) => ({ paymentMethod: payment.paymentMethod, amount: payment.amount })),
+        payments: sale.payments ?? [],
       })),
       expenseAmounts: expenses.map((expense) => expense.amount),
-      refundAmounts: refunds.map((refund) => refund.totalRefunded),
+      refunds: refunds.map((refund) => ({
+        paymentMethod: refund.paymentMethod,
+        paymentMethodName: refund.paymentMethodName,
+        paymentMethodType: refund.paymentMethodType,
+        amount: refund.totalRefunded,
+      })),
     });
 
     // Una sesión cerrada conserva el arqueo guardado; una abierta lo calcula con lo registrado hasta ahora
@@ -97,7 +102,7 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
         openingBalance,
         cashSales: totals.cashSales,
         expenses: totals.totalExpenses,
-        refunds: totals.totalRefunds,
+        refunds: totals.cashRefunds,
       });
     const difference =
       toNullableAmount(session.difference) ??
@@ -112,6 +117,8 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
         cardSales: totals.cardSales,
         totalExpenses: totals.totalExpenses,
         totalRefunds: totals.totalRefunds,
+        cashRefunds: totals.cashRefunds,
+        methods: totals.methods,
         salesCount: sales.length,
         expensesCount: expenses.length,
         refundsCount: refunds.length,

@@ -8,5 +8,7 @@ export class GetSalesPaginatedQuery {
     public readonly branchId?: string,
     public readonly userId?: string,
     public readonly isOwner?: boolean,
+    /** Solo las ventas cobradas (en todo o en parte) con este método. */
+    public readonly paymentMethod?: string,
   ) {}
 }

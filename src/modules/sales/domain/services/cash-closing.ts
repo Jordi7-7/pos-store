@@ -1,14 +1,17 @@
 import { Money } from '../../../../common/domain/money';
 import { PaymentMethod } from '../entities/sale-payment.entity';
+import { PaymentMethodType } from '../enums/payment-method-type.enum';
+import { comparePaymentTotals, readPaymentSnapshot } from './payment-method-rules';
 
 export interface CashDrawerMovements {
   openingBalance: number;
   cashSales: number;
   expenses: number;
+  /** Solo lo devuelto en efectivo. */
   refunds: number;
 }
 
-/** Efectivo que debería haber en caja: apertura + ventas en efectivo - gastos - devoluciones. */
+/** Efectivo que debería haber en caja: apertura + ventas en efectivo - gastos - devoluciones en efectivo. */
 export function expectedCashBalance(movements: CashDrawerMovements): number {
   return Money.of(movements.openingBalance)
     .plus(Money.of(movements.cashSales))
@@ -22,27 +25,39 @@ export function cashDifference(closingBalance: number, expectedBalance: number):
   return Money.of(closingBalance).minus(Money.of(expectedBalance)).toNumber();
 }
 
-export interface SessionSalePayment {
-  paymentMethod: PaymentMethod;
+/** Un cobro o una devolución tal como se guardó; los datos de una versión anterior no traen nombre ni tipo. */
+export interface SessionMoneyMovement {
+  paymentMethod: string | null;
+  paymentMethodName: string | null;
+  paymentMethodType: PaymentMethodType | null;
   amount: number | string | null;
 }
 
 export interface SessionSale {
   total: number | string | null;
-  payments: readonly SessionSalePayment[];
+  payments: readonly SessionMoneyMovement[];
+}
+
+export interface PaymentMethodTotals {
+  code: string;
+  name: string;
+  type: PaymentMethodType;
+  sales: number;
+  refunds: number;
 }
 
 export interface CashSessionTotals {
   grossSales: number;
   netSales: number;
+  /** Cobrado en efectivo: lo único que entra a la caja. */
   cashSales: number;
   cardSales: number;
   totalExpenses: number;
   totalRefunds: number;
+  /** Lo devuelto en efectivo: lo único que sale de la caja. */
+  cashRefunds: number;
+  methods: PaymentMethodTotals[];
 }
-
-const CASH = PaymentMethod.EFECTIVO;
-const CARD = PaymentMethod.TARJETA;
 
 /**
  * Totales de una sesión de caja. Una venta sin pagos registrados (datos antiguos) se considera
@@ -51,37 +66,41 @@ const CARD = PaymentMethod.TARJETA;
 export function summarizeCashSession(input: {
   sales: readonly SessionSale[];
   expenseAmounts: ReadonlyArray<number | string | null>;
-  refundAmounts: ReadonlyArray<number | string | null>;
+  refunds: readonly SessionMoneyMovement[];
 }): CashSessionTotals {
-  let gross = Money.ZERO;
-  let cash = Money.ZERO;
-  let card = Money.ZERO;
+  const methods = new Map<string, { name: string; type: PaymentMethodType; sales: Money; refunds: Money }>();
+  const add = (movement: SessionMoneyMovement, field: 'sales' | 'refunds') => {
+    const method = readPaymentSnapshot(movement);
+    const totals = methods.get(method.paymentMethod) ?? { name: method.paymentMethodName, type: method.paymentMethodType, sales: Money.ZERO, refunds: Money.ZERO };
+    totals[field] = totals[field].plus(Money.of(movement.amount ?? 0));
+    methods.set(method.paymentMethod, totals);
+  };
 
+  let gross = Money.ZERO;
   for (const sale of input.sales) {
     const total = Money.of(sale.total ?? 0);
     gross = gross.plus(total);
-
-    if (sale.payments.length === 0) {
-      cash = cash.plus(total);
-      continue;
-    }
-    for (const payment of sale.payments) {
-      const amount = Money.of(payment.amount ?? 0);
-      if (payment.paymentMethod === CARD) card = card.plus(amount);
-      else if (payment.paymentMethod === CASH) cash = cash.plus(amount);
-    }
+    const payments = sale.payments.length > 0 ? sale.payments : [{ paymentMethod: PaymentMethod.EFECTIVO, paymentMethodName: null, paymentMethodType: null, amount: sale.total }];
+    for (const payment of payments) add(payment, 'sales');
   }
+  for (const refund of input.refunds) add(refund, 'refunds');
 
+  const sum = (field: 'sales' | 'refunds', type: PaymentMethodType): number =>
+    Money.sum([...methods.values()].filter((method) => method.type === type).map((method) => method[field])).toNumber();
   const expenses = Money.sum(input.expenseAmounts.map((amount) => Money.of(amount ?? 0)));
-  const refunds = Money.sum(input.refundAmounts.map((amount) => Money.of(amount ?? 0)));
+  const refunds = Money.sum(input.refunds.map((refund) => Money.of(refund.amount ?? 0)));
   const net = gross.minus(refunds);
 
   return {
     grossSales: gross.toNumber(),
     netSales: net.isNegative() ? 0 : net.toNumber(),
-    cashSales: cash.toNumber(),
-    cardSales: card.toNumber(),
+    cashSales: sum('sales', PaymentMethodType.CASH),
+    cardSales: sum('sales', PaymentMethodType.CARD),
     totalExpenses: expenses.toNumber(),
     totalRefunds: refunds.toNumber(),
+    cashRefunds: sum('refunds', PaymentMethodType.CASH),
+    methods: [...methods.entries()]
+      .map(([code, method]) => ({ code, name: method.name, type: method.type, sales: method.sales.toNumber(), refunds: method.refunds.toNumber() }))
+      .sort(comparePaymentTotals),
   };
 }

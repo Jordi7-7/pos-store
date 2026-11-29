@@ -1,6 +1,5 @@
-import { IsISO8601, IsString, IsOptional, IsArray, ArrayMinSize, ArrayMaxSize, ValidateNested, IsNumber, IsPositive, IsUUID, IsEnum, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsISO8601, IsString, IsOptional, IsArray, ArrayMinSize, ArrayMaxSize, ValidateNested, IsNumber, IsPositive, IsUUID, IsNotEmpty, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Type } from 'class-transformer';
-import { PaymentMethod } from '../../domain/entities/sale-payment.entity';
 
 export class SaleItemDto {
   @IsUUID()
@@ -32,8 +31,11 @@ export class SaleItemDto {
 }
 
 export class SalePaymentDto {
-  @IsEnum(PaymentMethod)
-  paymentMethod: PaymentMethod;
+  /** Código de un método de pago de la tienda (`GET /payment-methods`). */
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  paymentMethod: string;
 
   @IsNumber()
   @IsPositive()

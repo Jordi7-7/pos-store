@@ -5,6 +5,7 @@ import { CloseCashSessionCommand } from './close-cash-session.command';
 import { CashSession } from '../../../domain/entities/cash-session.entity';
 import { CashSessionStatus } from '../../../domain/enums/cash-session-status.enum';
 import { PaymentMethod } from '../../../domain/entities/sale-payment.entity';
+import { PaymentMethodType } from '../../../domain/enums/payment-method-type.enum';
 import { Sale } from '../../../domain/entities/sale.entity';
 import { Expense } from '../../../domain/entities/expense.entity';
 import { Refund } from '../../../domain/entities/refund.entity';
@@ -62,10 +63,12 @@ export class CloseCashSessionHandler implements ICommandHandler<CloseCashSession
         .where('s.cashSessionId = :sessionId', { sessionId: id })
         .andWhere('s.tenantId = :tenantId', { tenantId })
         .select(
-          `COALESCE(SUM(CASE WHEN sp.id IS NULL THEN s.total WHEN sp.paymentMethod = :method THEN sp.amount ELSE 0 END), 0)`,
+          // Un pago sin tipo lo guardó una versión anterior: se reconoce por su código
+          `COALESCE(SUM(CASE WHEN sp.id IS NULL THEN s.total WHEN sp.paymentMethodType = :cashType OR (sp.paymentMethodType IS NULL AND sp.paymentMethod = :cashCode) THEN sp.amount ELSE 0 END), 0)`,
           'total',
         )
-        .setParameter('method', PaymentMethod.EFECTIVO)
+        .setParameter('cashType', PaymentMethodType.CASH)
+        .setParameter('cashCode', PaymentMethod.EFECTIVO)
         .getRawOne<{ total: string }>();
 
       const cashSales = parseFloat(cashSalesRaw?.total || '0');
@@ -83,6 +86,8 @@ export class CloseCashSessionHandler implements ICommandHandler<CloseCashSession
         .createQueryBuilder(Refund, 'r')
         .where('r.cashSessionId = :sessionId', { sessionId: id })
         .andWhere('r.tenantId = :tenantId', { tenantId })
+        // Solo lo devuelto en efectivo sale de la caja (sin tipo: versión anterior, que devolvía en efectivo)
+        .andWhere('(r.paymentMethodType = :cashType OR r.paymentMethodType IS NULL)', { cashType: PaymentMethodType.CASH })
         .select('COALESCE(SUM(r.totalRefunded), 0)', 'total')
         .getRawOne();
 
