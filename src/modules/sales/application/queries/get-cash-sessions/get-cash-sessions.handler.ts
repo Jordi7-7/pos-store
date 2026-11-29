@@ -69,17 +69,15 @@ export class GetCashSessionsHandler implements IQueryHandler<GetCashSessionsQuer
         cr.code AS "cashRegisterCode",
         u.id AS "userId",
         u.name AS "userName",
-        GREATEST(
-          COALESCE((
-            SELECT SUM(s.total) FROM sales s
-            WHERE s.cash_session_id = cs.id AND s.tenant_id = ${tenant} AND s.deleted_at IS NULL
-          ), 0)
-          - COALESCE((
-            SELECT SUM(r.total_refunded) FROM refunds r
-            WHERE r.cash_session_id = cs.id AND r.tenant_id = ${tenant} AND r.deleted_at IS NULL
-          ), 0),
-          0
-        ) AS "totalSales"
+        -- Negativo si el turno devolvió más de lo que vendió
+        COALESCE((
+          SELECT SUM(s.total) FROM sales s
+          WHERE s.cash_session_id = cs.id AND s.tenant_id = ${tenant} AND s.deleted_at IS NULL
+        ), 0)
+        - COALESCE((
+          SELECT SUM(r.total_refunded) FROM refunds r
+          WHERE r.cash_session_id = cs.id AND r.tenant_id = ${tenant} AND r.deleted_at IS NULL
+        ), 0) AS "totalSales"
       FROM latest cs
       INNER JOIN branches b ON b.id = cs.branch_id
       LEFT JOIN cash_registers cr ON cr.id = cs.cash_register_id

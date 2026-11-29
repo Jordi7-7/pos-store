@@ -87,10 +87,10 @@ describe('summarizeCashSession', () => {
     expect(summarize({ sales: [{ total: 12, payments: [] }], expenseAmounts: [], refunds: [] }).cashSales).toBe(12);
   });
 
-  it('las ventas netas no bajan de cero cuando se devuelve más de lo vendido en la sesión', () => {
+  it('las ventas netas son negativas si en la sesión se devuelve más de lo vendido: las cifras suman', () => {
     const totals = summarize({ sales: [{ total: 10, payments: [] }], expenseAmounts: [], refunds: [legacy(null, 25)] });
 
-    expect(totals.netSales).toBe(0);
+    expect(totals.netSales).toBe(-15);
     expect(totals.totalRefunds).toBe(25);
   });
 });

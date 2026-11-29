@@ -61,7 +61,8 @@ export interface CashSessionTotals {
 
 /**
  * Totales de una sesión de caja. Una venta sin pagos registrados (datos antiguos) se considera
- * cobrada en efectivo por su total. Las ventas netas nunca bajan de cero.
+ * cobrada en efectivo por su total. Las ventas netas son negativas si se devuelve más de lo vendido
+ * en la sesión (p. ej. ventas de turnos anteriores): lo cobrado menos lo devuelto siempre las da.
  */
 export function summarizeCashSession(input: {
   sales: readonly SessionSale[];
@@ -89,11 +90,10 @@ export function summarizeCashSession(input: {
     Money.sum([...methods.values()].filter((method) => method.type === type).map((method) => method[field])).toNumber();
   const expenses = Money.sum(input.expenseAmounts.map((amount) => Money.of(amount ?? 0)));
   const refunds = Money.sum(input.refunds.map((refund) => Money.of(refund.amount ?? 0)));
-  const net = gross.minus(refunds);
 
   return {
     grossSales: gross.toNumber(),
-    netSales: net.isNegative() ? 0 : net.toNumber(),
+    netSales: gross.minus(refunds).toNumber(),
     cashSales: sum('sales', PaymentMethodType.CASH),
     cardSales: sum('sales', PaymentMethodType.CARD),
     totalExpenses: expenses.toNumber(),

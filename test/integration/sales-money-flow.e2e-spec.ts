@@ -286,6 +286,27 @@ describe('Flujo de dinero: venta, devolución y cierre de caja', () => {
     }
   });
 
+  it('un turno que solo devuelve una venta de otro turno tiene ventas netas negativas, en el listado y en el detalle', async () => {
+    const first = await openSession(0);
+    const sale = await sell(first, [{ variantId, quantity: 1, price: 10 }], 10);
+    await new CloseCashSessionHandler(db.manager).execute(new CloseCashSessionCommand(tenantId, userId, first, 10));
+    const sessionId = await openSession(20);
+    try {
+      await refund(sale.id, sessionId, 1);
+
+      const list = await new GetCashSessionsHandler(db.manager, redis).execute(new GetCashSessionsQuery(tenantId, branchId, userId, true));
+      const details = await new GetCashSessionDetailsHandler(db.getRepository(CashSession), db.getRepository(Sale), db.getRepository(Expense), db.getRepository(Refund), redis).execute(
+        new GetCashSessionDetailsQuery(tenantId, sessionId, userId, true),
+      );
+
+      expect(list.find((session) => session.id === sessionId)?.totalSales).toBe(-10);
+      expect(details.kpis).toMatchObject({ grossSales: 0, totalRefunds: 10, netSales: -10 });
+      expect(details.session.expectedBalance).toBe(10);
+    } finally {
+      await new CloseCashSessionHandler(db.manager).execute(new CloseCashSessionCommand(tenantId, userId, sessionId, 10));
+    }
+  });
+
   describe('efectivo esperado en caja', () => {
     const details = (sessionId: string) =>
       new GetCashSessionDetailsHandler(db.getRepository(CashSession), db.getRepository(Sale), db.getRepository(Expense), db.getRepository(Refund), redis).execute(
