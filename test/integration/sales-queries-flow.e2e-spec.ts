@@ -166,6 +166,20 @@ describe('Consultas de ventas: aislamiento por tienda y por sucursal', () => {
       await expect(byInvoice({ userId: other.ownerId, isOwner: true }, mainSale.invoiceNumber ?? '', other.tenantId)).rejects.toMatchObject({ code: 'SALE_NOT_FOUND' });
     });
 
+    it('una venta borrada no se encuentra por su folio; un producto borrado sigue con su nombre en su venta', async () => {
+      const folio = mainSale.invoiceNumber ?? '';
+      await db.query(`UPDATE products SET deleted_at = now() WHERE id = (SELECT product_id FROM product_variants WHERE id = $1)`, [variantId]);
+      try {
+        expect((await byInvoice(owner(), folio)).items[0]).toMatchObject({ productName: 'QRY-1' });
+
+        await db.query(`UPDATE sales SET deleted_at = now() WHERE id = $1`, [mainSale.id]);
+        await expect(byInvoice(owner(), folio)).rejects.toMatchObject({ code: 'SALE_NOT_FOUND' });
+      } finally {
+        await db.query(`UPDATE sales SET deleted_at = NULL WHERE id = $1`, [mainSale.id]);
+        await db.query(`UPDATE products SET deleted_at = NULL WHERE id = (SELECT product_id FROM product_variants WHERE id = $1)`, [variantId]);
+      }
+    });
+
     it('quien no es propietario solo consulta ventas de sus sucursales', async () => {
       await expect(byInvoice(asCashier(), mainSale.invoiceNumber ?? '')).resolves.toMatchObject({ id: mainSale.id });
       await expect(byInvoice(asCashier(), northSale.invoiceNumber ?? '')).rejects.toMatchObject({ code: 'BRANCH_ACCESS_DENIED' });

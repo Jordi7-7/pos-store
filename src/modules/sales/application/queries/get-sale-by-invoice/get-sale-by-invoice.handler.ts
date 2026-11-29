@@ -1,7 +1,7 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { HttpStatus } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { GetSaleByInvoiceQuery } from './get-sale-by-invoice.query';
 import { readPaymentSnapshot } from '../../../domain/services/payment-method-rules';
 import { Sale } from '../../../domain/entities/sale.entity';
@@ -28,10 +28,12 @@ export class GetSaleByInvoiceHandler implements IQueryHandler<GetSaleByInvoiceQu
     // El folio definitivo o, para una venta hecha sin conexión, el número provisional impreso en su comprobante
     const folio = invoiceNumber.trim();
     const sale = await this.saleRepo.findOne({
+      // Una venta borrada no se busca (así sirve el índice del folio, que solo cubre las no borradas)
       where: [
-        { tenantId, invoiceNumber: folio },
-        { tenantId, offlineReference: folio.toUpperCase() },
+        { tenantId, invoiceNumber: folio, deletedAt: IsNull() },
+        { tenantId, offlineReference: folio.toUpperCase(), deletedAt: IsNull() },
       ],
+      // Lo relacionado sí, aunque se haya borrado: un producto o un usuario siguen apareciendo en sus ventas
       withDeleted: true,
       relations: {
         items: {
