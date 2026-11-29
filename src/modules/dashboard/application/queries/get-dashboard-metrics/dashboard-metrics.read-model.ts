@@ -1,3 +1,5 @@
+import { PaymentMethodType } from '../../../../sales/domain/enums/payment-method-type.enum';
+
 export interface DashboardMetricsDto {
   today: {
     totalSales: number;
@@ -14,6 +16,7 @@ export interface DashboardMetricsDto {
     total: number;
     cash: { amount: number; percentage: number };
     card: { amount: number; percentage: number };
+    methods: Array<{ code: string; name: string; type: PaymentMethodType; amount: number; percentage: number }>;
   };
   topProducts: Array<{
     variantId: string;

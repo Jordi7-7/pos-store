@@ -23,6 +23,7 @@ Contexto y reglas para cualquier sesión de trabajo en este repositorio. **Léel
 - **Estados como `varchar` en la BD**, `enum` solo en el código (el dueño rechazó enums de Postgres). Columnas con enum de TS: `type: 'varchar'` explícito.
 - **Dinero con `Money`** (centavos exactos), nunca `number` con flotantes.
 - **Métodos de pago por tienda** (`payment_methods`, tipos `CASH`, `CARD`, `TRANSFER`, `OTHER`): solo el efectivo afecta a la caja y da vuelto. Al devolver se elige por dónde sale el dinero (sin indicarlo, efectivo). Cada cobro y devolución guarda el nombre y el tipo del método.
+- **Panel:** cada venta suma el día en que se hace y cada devolución resta el día en que se hace; los días pasados no cambian.
 - **Sucursales:** quien no es propietario necesita asignación explícita; el propietario (`isOwner`) lo puede todo. Cualquier cajero asignado a una caja puede usar su turno abierto. El cajero puede cambiar el precio a mano.
 - **Nadie concede más permisos de los que tiene** (`PERMISSION_ESCALATION`).
 - **SKU** en MAYÚSCULAS y recortado en todo el sistema (`normalizeSku`); SKU base único por tienda; el SKU base no puede coincidir con el SKU de una variante de otro producto.

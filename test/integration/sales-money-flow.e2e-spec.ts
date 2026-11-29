@@ -1,5 +1,6 @@
 import * as dotenv from 'dotenv';
 import * as path from 'path';
+import { DateTime } from 'luxon';
 import { DataSource } from 'typeorm';
 import { RedisService } from '../../src/common/redis/redis.service';
 import { databaseConnectionOptions } from '../../src/config/database.options';
@@ -584,8 +585,9 @@ describe('Flujo de dinero: venta, devolución y cierre de caja', () => {
         expect(after.today.refunds.totalRefunded - before.today.refunds.totalRefunded).toBe(10);
         expect(after.today.refunds.count - before.today.refunds.count).toBe(1);
         expect(after.today.netSales).toBe(Math.max(0, after.today.totalSales - after.today.refunds.totalRefunded));
-        expect(after.paymentMethods.cash.amount - before.paymentMethods.cash.amount).toBe(20);
-        expect(after.weekSummary.totalWeek - before.weekSummary.totalWeek).toBe(20);
+        // Cobrados 20 y devueltos 10: quedan 10 en el método y en la semana
+        expect(after.paymentMethods.cash.amount - before.paymentMethods.cash.amount).toBe(10);
+        expect(after.weekSummary.totalWeek - before.weekSummary.totalWeek).toBe(10);
         expect(after.topProducts.map((product) => product.sku)).toContain('CAM-1');
         expect(Array.isArray(after.lowStockProducts)).toBe(true);
         expect(Array.isArray(after.yesterdaySoldProducts)).toBe(true);
@@ -594,6 +596,73 @@ describe('Flujo de dinero: venta, devolución y cierre de caja', () => {
         expect((await metrics()).today.totalSales).toBe(after.today.totalSales);
       } finally {
         await new CloseCashSessionHandler(db.manager).execute(new CloseCashSessionCommand(tenantId, userId, sessionId, 10));
+      }
+    });
+
+    it('una venta devuelta por completo se descuenta una sola vez de la venta neta y de las unidades netas', async () => {
+      const before = await metrics(branchId);
+      const sessionId = await openSession(0);
+      try {
+        const returned = await sell(sessionId, [{ variantId, quantity: 1, price: 10 }], 10);
+        await sell(sessionId, [{ variantId, quantity: 2, price: 12.5 }], 25);
+        await refund(returned.id, sessionId, 1);
+        const after = await metrics(branchId);
+
+        // Bruto: las dos ventas del día (35); neto: lo que queda tras la devolución (25)
+        expect(after.today.totalSales - before.today.totalSales).toBe(35);
+        expect(after.today.refunds.totalRefunded - before.today.refunds.totalRefunded).toBe(10);
+        expect(after.today.netSales - before.today.netSales).toBe(25);
+        expect(after.today.itemsCount - before.today.itemsCount).toBe(3);
+        expect(after.today.netItemsCount - before.today.netItemsCount).toBe(2);
+        // El reparto por método y el resumen de la semana dan el mismo neto
+        expect(after.paymentMethods.cash.amount - before.paymentMethods.cash.amount).toBe(25);
+        expect(after.weekSummary.totalWeek - before.weekSummary.totalWeek).toBe(25);
+      } finally {
+        await new CloseCashSessionHandler(db.manager).execute(new CloseCashSessionCommand(tenantId, userId, sessionId, 25));
+      }
+    });
+
+    it('una devolución se resta el día en que se hace: lo vendido en un día anterior no cambia', async () => {
+      const reads = new DashboardReadQueries(db.manager);
+      const scope = { tenantId, branchIds: [branchId] };
+      const zone = 'America/Guayaquil';
+      const dayAgo = (days: number) => {
+        const day = DateTime.now().setZone(zone).minus({ days });
+        return { from: day.startOf('day').toJSDate(), to: day.endOf('day').toJSDate() };
+      };
+      const [today, earlier] = [dayAgo(0), dayAgo(3)];
+      const sessionId = await openSession(0);
+      try {
+        const partial = await sell(sessionId, [{ variantId, quantity: 3, price: 10 }], 30);
+        const full = await sell(sessionId, [{ variantId, quantity: 1, price: 10 }], 10);
+        await db.query(`UPDATE sales SET created_at = created_at - interval '3 days' WHERE id = ANY($1::uuid[])`, [[partial.id, full.id]]);
+
+        const snapshot = async () => ({
+          earlier: Number(await reads.salesTotalInRange(scope, earlier)),
+          today: Number(await reads.salesTotalInRange(scope, today)),
+          earlierCash: await cashIn(earlier),
+          todayCash: await cashIn(today),
+          daily: Object.fromEntries((await reads.dailySales(scope, { from: earlier.from, to: today.to }, zone)).map((row) => [String(row.dayOfWeek), Number(row.total)])),
+        });
+        const cashIn = async (range: { from: Date; to: Date }) =>
+          (await reads.paymentsInRange(scope, range)).filter((row) => row.paymentMethod === 'EFECTIVO').reduce((sum, row) => sum + Number(row.amount), 0);
+        const weekday = (range: { from: Date }) => String(DateTime.fromJSDate(range.from).setZone(zone).weekday);
+
+        const before = await snapshot();
+        await refund(partial.id, sessionId, 1);
+        await refund(full.id, sessionId, 1);
+        const after = await snapshot();
+
+        // El día de la venta queda como estaba, también la venta que se devolvió entera
+        expect(after.earlier).toBe(before.earlier);
+        expect(after.earlierCash).toBe(before.earlierCash);
+        expect(after.daily[weekday(earlier)]).toBe(before.daily[weekday(earlier)]);
+        // Hoy se restan los 20 devueltos
+        expect(after.today - before.today).toBe(-20);
+        expect(after.todayCash - before.todayCash).toBe(-20);
+        expect((after.daily[weekday(today)] ?? 0) - (before.daily[weekday(today)] ?? 0)).toBe(-20);
+      } finally {
+        await new CloseCashSessionHandler(db.manager).execute(new CloseCashSessionCommand(tenantId, userId, sessionId, 20));
       }
     });
 

@@ -214,7 +214,7 @@ describe('API por HTTP: flujo completo y contrato de errores', () => {
     it('el dashboard y los listados reflejan la jornada', async () => {
       const dashboard = await api('get', `/dashboard/metrics?branchId=${branchId}`, ownerToken);
       expect(dashboard.status).toBe(200);
-      expect(dashboard.body).toMatchObject({ today: { totalSales: 30, refunds: { totalRefunded: 10 } }, paymentMethods: { cash: { amount: 30 } } });
+      expect(dashboard.body).toMatchObject({ today: { totalSales: 30, refunds: { totalRefunded: 10 } }, paymentMethods: { cash: { amount: 20 } } });
 
       const products = await api('get', '/products?page=1&limit=10', ownerToken);
       expect(products.body).toMatchObject({ meta: { total: 1, page: 1, limit: 10 } });

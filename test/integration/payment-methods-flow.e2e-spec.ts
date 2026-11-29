@@ -267,5 +267,13 @@ describe('API de métodos de pago', () => {
       expect((await list('NADA')).data).toEqual([]);
     });
 
+    it('el panel reparte por método lo cobrado menos lo devuelto', async () => {
+      const response = await api('get', '/dashboard/metrics');
+
+      const { paymentMethods } = response.body as { paymentMethods: { total: number; cash: { amount: number }; card: { amount: number }; methods: Array<{ code: string; amount: number }> } };
+      // Cobrado: 30 en efectivo, 20 con tarjeta y 40 por transferencia; devuelto: 10 en efectivo y 20 por transferencia
+      expect(paymentMethods).toMatchObject({ total: 60, cash: { amount: 20 }, card: { amount: 20 } });
+      expect(paymentMethods.methods.map((method) => [method.code, method.amount])).toEqual([['EFECTIVO', 20], ['TARJETA', 20], ['DE_UNA', 20]]);
+    });
   });
 });

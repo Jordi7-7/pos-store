@@ -1,5 +1,6 @@
 import { buildPaymentMethods, buildToday, buildTopProducts, buildWeekSummary } from './dashboard-summary';
 import { PaymentMethod } from '../../../../sales/domain/entities/sale-payment.entity';
+import { PaymentMethodType } from '../../../../sales/domain/enums/payment-method-type.enum';
 
 describe('buildToday', () => {
   it('descuenta lo devuelto para obtener las ventas netas', () => {
@@ -36,26 +37,45 @@ describe('buildToday', () => {
 });
 
 describe('buildPaymentMethods', () => {
-  it('reparte efectivo y tarjeta con su porcentaje', () => {
-    const result = buildPaymentMethods([
-      { method: PaymentMethod.EFECTIVO, amount: '75.10' },
-      { method: PaymentMethod.TARJETA, amount: '24.90' },
-    ]);
+  /** Una fila de datos anteriores: sin nombre ni tipo. */
+  const row = (paymentMethod: string, amount: string) => ({ paymentMethod, paymentMethodName: null, paymentMethodType: null, amount });
 
-    expect(result).toEqual({
+  it('reparte efectivo y tarjeta con su porcentaje', () => {
+    const result = buildPaymentMethods([row(PaymentMethod.EFECTIVO, '75.10'), row(PaymentMethod.TARJETA, '24.90')]);
+
+    expect(result).toMatchObject({
       total: 100,
       cash: { amount: 75.1, percentage: 75 },
       card: { amount: 24.9, percentage: 25 },
     });
   });
 
+  it('el total incluye los demás métodos y cada uno aparece con su parte', () => {
+    const result = buildPaymentMethods([
+      row(PaymentMethod.EFECTIVO, '60'),
+      { paymentMethod: 'BANCO', paymentMethodName: 'Banco', paymentMethodType: PaymentMethodType.TRANSFER, amount: '40' },
+    ]);
+
+    expect(result).toMatchObject({ total: 100, cash: { amount: 60, percentage: 60 }, card: { amount: 0, percentage: 0 } });
+    expect(result.methods).toEqual([
+      { code: 'EFECTIVO', name: 'Efectivo', type: 'CASH', amount: 60, percentage: 60 },
+      { code: 'BANCO', name: 'Banco', type: 'TRANSFER', amount: 40, percentage: 40 },
+    ]);
+  });
+
   it('suma varias filas del mismo método sin arrastrar error de coma flotante', () => {
     const result = buildPaymentMethods([
-      { method: PaymentMethod.EFECTIVO, amount: '0.10' },
-      { method: PaymentMethod.EFECTIVO, amount: '0.20' },
+      row(PaymentMethod.EFECTIVO, '0.10'),
+      row(PaymentMethod.EFECTIVO, '0.20'),
     ]);
 
     expect(result.cash.amount).toBe(0.3);
+  });
+
+  it('un método con más devuelto que cobrado queda en negativo, sin porcentaje, y no infla el de los demás', () => {
+    const result = buildPaymentMethods([row(PaymentMethod.EFECTIVO, '-10'), row(PaymentMethod.TARJETA, '40')]);
+
+    expect(result).toMatchObject({ total: 30, cash: { amount: -10, percentage: 0 }, card: { amount: 40, percentage: 100 } });
   });
 
   it('sin pagos los porcentajes son 0', () => {
@@ -64,6 +84,19 @@ describe('buildPaymentMethods', () => {
 });
 
 describe('buildWeekSummary', () => {
+  it('un día con más devuelto que vendido se muestra en 0, pero resta del total de la semana', () => {
+    const week = buildWeekSummary(
+      [
+        { dayOfWeek: '1', total: '100' },
+        { dayOfWeek: '2', total: '-30' },
+      ],
+      '0',
+    );
+
+    expect(week.dailyBreakdown.map((day) => day.total)).toEqual([100, 0, 0, 0, 0, 0, 0]);
+    expect(week.totalWeek).toBe(70);
+  });
+
   it('rellena con ceros los días sin ventas y calcula la variación', () => {
     const week = buildWeekSummary(
       [

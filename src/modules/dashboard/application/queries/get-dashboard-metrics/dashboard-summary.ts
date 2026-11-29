@@ -1,6 +1,7 @@
 import { Money } from '../../../../../common/domain/money';
 import { DashboardMetricsDto } from './dashboard-metrics.read-model';
-import { PaymentMethod } from '../../../../sales/domain/entities/sale-payment.entity';
+import { PaymentMethodType } from '../../../../sales/domain/enums/payment-method-type.enum';
+import { comparePaymentTotals, readPaymentSnapshot } from '../../../../sales/domain/services/payment-method-rules';
 
 /** Postgres devuelve numeric/bigint como texto; los agregados vacíos llegan como null. */
 type Numeric = string | number | null | undefined;
@@ -17,7 +18,9 @@ export interface TodayRefundsRow {
 }
 
 export interface PaymentMethodRow {
-  method: PaymentMethod;
+  paymentMethod: string;
+  paymentMethodName: string | null;
+  paymentMethodType: PaymentMethodType | null;
   amount: Numeric;
 }
 
@@ -50,8 +53,6 @@ export interface WeekDayRow {
 }
 
 const WEEK_DAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
-const CASH_METHOD = PaymentMethod.EFECTIVO;
-const CARD_METHOD = PaymentMethod.TARJETA;
 
 function toNumber(value: Numeric): number {
   return Number(value || 0);
@@ -87,14 +88,30 @@ export function buildToday(sales: TodaySalesRow | undefined, refunds: TodayRefun
 }
 
 export function buildPaymentMethods(rows: readonly PaymentMethodRow[]): DashboardMetricsDto['paymentMethods'] {
-  const cash = Money.sum(rows.filter((row) => row.method === CASH_METHOD).map((row) => toMoney(row.amount)));
-  const card = Money.sum(rows.filter((row) => row.method === CARD_METHOD).map((row) => toMoney(row.amount)));
-  const total = cash.plus(card);
+  const methods = new Map<string, { name: string; type: PaymentMethodType; amount: Money }>();
+  for (const row of rows) {
+    const method = readPaymentSnapshot(row);
+    const current = methods.get(method.paymentMethod) ?? { name: method.paymentMethodName, type: method.paymentMethodType, amount: Money.ZERO };
+    methods.set(method.paymentMethod, { ...current, amount: current.amount.plus(toMoney(row.amount)) });
+  }
+
+  const all = [...methods.values()];
+  const total = Money.sum(all.map((method) => method.amount));
+  // Un método puede quedar en negativo (se devolvió por él más de lo cobrado): el reparto es sobre lo que sí entró
+  const collected = Money.sum(all.map((method) => method.amount).filter((amount) => amount.isPositive()));
+  const share = (amount: Money): number => (amount.isPositive() ? percentage(amount, collected) : 0);
+  const ofType = (type: PaymentMethodType) => {
+    const amount = Money.sum(all.filter((method) => method.type === type).map((method) => method.amount));
+    return { amount: amount.toNumber(), percentage: share(amount) };
+  };
 
   return {
     total: total.toNumber(),
-    cash: { amount: cash.toNumber(), percentage: percentage(cash, total) },
-    card: { amount: card.toNumber(), percentage: percentage(card, total) },
+    cash: ofType(PaymentMethodType.CASH),
+    card: ofType(PaymentMethodType.CARD),
+    methods: [...methods.entries()]
+      .map(([code, method]) => ({ code, name: method.name, type: method.type, amount: method.amount.toNumber(), percentage: share(method.amount) }))
+      .sort(comparePaymentTotals),
   };
 }
 
@@ -107,13 +124,15 @@ export function buildWeekSummary(
     totalByDay.set(toNumber(row.dayOfWeek), toMoney(row.total));
   }
 
+  const notNegative = (amount: Money): Money => (amount.isNegative() ? Money.ZERO : amount);
+  // Un día con más devuelto que vendido se dibuja en 0, pero sigue restando del total de la semana
   const dailyBreakdown = WEEK_DAY_LABELS.map((label, index) => ({
     dayKey: String(index + 1),
     label,
-    total: (totalByDay.get(index + 1) ?? Money.ZERO).toNumber(),
+    total: notNegative(totalByDay.get(index + 1) ?? Money.ZERO).toNumber(),
   }));
 
-  const currentTotal = Money.sum([...totalByDay.values()]);
+  const currentTotal = notNegative(Money.sum([...totalByDay.values()]));
   const previousTotal = toMoney(previousWeekTotal);
 
   let changePercentage = 0;

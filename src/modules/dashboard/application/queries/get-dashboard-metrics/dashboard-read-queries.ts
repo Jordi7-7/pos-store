@@ -40,10 +40,12 @@ export class DashboardReadQueries {
     return { params, tenant, branchFilter };
   }
 
-  /** Ventas brutas del rango y unidades vendidas (no cuenta las ventas devueltas por completo). */
+  /**
+   * Ventas brutas del rango y unidades vendidas: todas, también las que luego se devolvieron. Lo devuelto se resta
+   * aparte (`refundsInRange`); excluir aquí las devueltas por completo lo descontaría dos veces del neto.
+   */
   async salesInRange(scope: DashboardScope, range: DateRange): Promise<TodaySalesRow | undefined> {
     const { params, tenant, branchFilter } = this.scoped(scope);
-    const refunded = params.add(SaleStatus.REFUNDED);
     const from = params.add(range.from);
     const to = params.add(range.to);
 
@@ -57,13 +59,11 @@ export class DashboardReadQueries {
           INNER JOIN sales s2 ON s2.id = si.sale_id
           WHERE s2.tenant_id = ${tenant}
             ${branchFilter('s2')}
-            AND s2.status != ${refunded}
             AND s2.created_at BETWEEN ${from} AND ${to}
         ), 0) AS "itemsCount"
       FROM sales s
       WHERE s.tenant_id = ${tenant}
         ${branchFilter('s')}
-        AND s.status != ${refunded}
         AND s.created_at BETWEEN ${from} AND ${to}
       `,
       params.values,
@@ -100,25 +100,39 @@ export class DashboardReadQueries {
     return rows[0];
   }
 
-  /** Importe cobrado por método de pago en el rango. */
+  /**
+   * Dinero neto por método en el rango: lo cobrado en las ventas del rango menos lo devuelto en el rango por ese método.
+   * Una devolución cuenta el día en que se hace, así que lo de un día anterior no cambia.
+   */
   paymentsInRange(scope: DashboardScope, range: DateRange): Promise<PaymentMethodRow[]> {
     const { params, tenant, branchFilter } = this.scoped(scope);
-    const refunded = params.add(SaleStatus.REFUNDED);
     const from = params.add(range.from);
     const to = params.add(range.to);
 
     return this.entityManager.query<PaymentMethodRow[]>(
       `
       SELECT
-        sp.payment_method AS "method",
-        COALESCE(SUM(sp.amount), 0) AS "amount"
-      FROM sale_payments sp
-      INNER JOIN sales s ON s.id = sp.sale_id
-      WHERE s.tenant_id = ${tenant}
-        ${branchFilter('s')}
-        AND s.status != ${refunded}
-        AND s.created_at BETWEEN ${from} AND ${to}
-      GROUP BY sp.payment_method
+        movement.payment_method AS "paymentMethod",
+        -- El nombre y el tipo del movimiento más reciente: un método renombrado sale una sola vez
+        (ARRAY_AGG(movement.payment_method_name ORDER BY movement.created_at DESC))[1] AS "paymentMethodName",
+        (ARRAY_AGG(movement.payment_method_type ORDER BY movement.created_at DESC))[1] AS "paymentMethodType",
+        COALESCE(SUM(movement.amount), 0) AS "amount"
+      FROM (
+        SELECT sp.payment_method, sp.payment_method_name, sp.payment_method_type, sp.amount, s.created_at
+        FROM sale_payments sp
+        INNER JOIN sales s ON s.id = sp.sale_id
+        WHERE s.tenant_id = ${tenant}
+          ${branchFilter('s')}
+          AND s.created_at BETWEEN ${from} AND ${to}
+        UNION ALL
+        -- Sin método: devolución de una versión anterior, que salía en efectivo
+        SELECT COALESCE(r.payment_method, 'EFECTIVO'), r.payment_method_name, r.payment_method_type, -r.total_refunded, r.created_at
+        FROM refunds r
+        WHERE r.tenant_id = ${tenant}
+          ${branchFilter('r')}
+          AND r.created_at BETWEEN ${from} AND ${to}
+      ) movement
+      GROUP BY movement.payment_method
       `,
       params.values,
     );
@@ -238,24 +252,18 @@ export class DashboardReadQueries {
     );
   }
 
-  /** Ventas por día de la semana (1 = lunes … 7 = domingo) según la zona horaria del tenant. */
+  /** Venta neta por día de la semana (en la zona horaria de la tienda): lo vendido ese día menos lo devuelto ese día. */
   dailySales(scope: DashboardScope, range: DateRange, timezone: string): Promise<WeekDayRow[]> {
     const { params, tenant, branchFilter } = this.scoped(scope);
-    const refunded = params.add(SaleStatus.REFUNDED);
-    const from = params.add(range.from);
-    const to = params.add(range.to);
+    const movements = this.netMovements(tenant, branchFilter, params.add(range.from), params.add(range.to));
     const zone = params.add(timezone);
 
     return this.entityManager.query<WeekDayRow[]>(
       `
       SELECT
-        TO_CHAR(s.created_at AT TIME ZONE ${zone}, 'ID') AS "dayOfWeek",
-        COALESCE(SUM(s.total), 0) AS "total"
-      FROM sales s
-      WHERE s.tenant_id = ${tenant}
-        ${branchFilter('s')}
-        AND s.status != ${refunded}
-        AND s.created_at BETWEEN ${from} AND ${to}
+        TO_CHAR(movement.created_at AT TIME ZONE ${zone}, 'ID') AS "dayOfWeek",
+        COALESCE(SUM(movement.amount), 0) AS "total"
+      FROM (${movements}) movement
       GROUP BY "dayOfWeek"
       ORDER BY "dayOfWeek" ASC
       `,
@@ -263,24 +271,35 @@ export class DashboardReadQueries {
     );
   }
 
-  /** Total vendido en el rango. */
+  /** Venta neta del rango: lo vendido menos lo devuelto dentro de él. */
   async salesTotalInRange(scope: DashboardScope, range: DateRange): Promise<string> {
     const { params, tenant, branchFilter } = this.scoped(scope);
-    const refunded = params.add(SaleStatus.REFUNDED);
-    const from = params.add(range.from);
-    const to = params.add(range.to);
+    const movements = this.netMovements(tenant, branchFilter, params.add(range.from), params.add(range.to));
 
     const rows = await this.entityManager.query<Array<{ total: string }>>(
-      `
-      SELECT COALESCE(SUM(s.total), 0) AS "total"
-      FROM sales s
-      WHERE s.tenant_id = ${tenant}
-        ${branchFilter('s')}
-        AND s.status != ${refunded}
-        AND s.created_at BETWEEN ${from} AND ${to}
-      `,
+      `SELECT COALESCE(SUM(movement.amount), 0) AS "total" FROM (${movements}) movement`,
       params.values,
     );
     return rows[0]?.total ?? '0';
+  }
+
+  /**
+   * Las ventas del rango en positivo y las devoluciones del rango en negativo, cada una con su propia fecha: devolver hoy
+   * una venta de otro día resta hoy y deja aquel día como estaba. Todos los argumentos son marcadores de parámetros.
+   */
+  private netMovements(tenant: string, branchFilter: (alias: string) => string, from: string, to: string): string {
+    return `
+      SELECT s.created_at, s.total AS amount
+      FROM sales s
+      WHERE s.tenant_id = ${tenant}
+        ${branchFilter('s')}
+        AND s.created_at BETWEEN ${from} AND ${to}
+      UNION ALL
+      SELECT r.created_at, -r.total_refunded
+      FROM refunds r
+      WHERE r.tenant_id = ${tenant}
+        ${branchFilter('r')}
+        AND r.created_at BETWEEN ${from} AND ${to}
+    `;
   }
 }
