@@ -355,7 +355,7 @@ describe('Catálogo: editar producto, consulta por id, categorías, atributos y 
   describe('migración del SKU base único', () => {
     it('realinea los productos simples, se detiene si quedan repetidos y se aplica al resolverlos', async () => {
       const indexExists = async () => (await db.query(`SELECT 1 FROM pg_indexes WHERE indexname = 'UQ_products_tenant_base_sku_ci'`)).length > 0;
-      for (let undone = 0; undone < 10 && (await indexExists()); undone++) {
+      for (let undone = 0; undone < 50 && (await indexExists()); undone++) {
         await db.undoLastMigration();
       }
 

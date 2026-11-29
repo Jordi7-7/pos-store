@@ -148,7 +148,7 @@ describe('SKU: normalización a mayúsculas', () => {
   describe('migración de SKUs existentes', () => {
     it('pasa a mayúsculas los SKUs antiguos y se detiene si dos solo difieren en la capitalización', async () => {
       const applied = async () => (await db.query(`SELECT 1 FROM migrations WHERE name LIKE 'NormalizeVariantSkusToUppercase%'`)).length > 0;
-      for (let undone = 0; undone < 10 && (await applied()); undone++) {
+      for (let undone = 0; undone < 50 && (await applied()); undone++) {
         await db.undoLastMigration();
       }
 
