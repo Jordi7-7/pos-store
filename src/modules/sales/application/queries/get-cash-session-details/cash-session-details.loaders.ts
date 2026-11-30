@@ -187,6 +187,44 @@ export async function loadSessionSales(manager: EntityManager, tenantId: string,
   }));
 }
 
+/** Un cambio de prenda del turno: qué dos ventas une, cuánto se devolvió y se vendió, y con qué método. */
+export interface SessionExchangeRecord {
+  id: string;
+  createdAt: Date;
+  userName: string | null;
+  originalInvoiceNumber: string | null;
+  newInvoiceNumber: string | null;
+  newSaleId: string;
+  refundId: string;
+  refunded: string;
+  sold: string;
+  paymentMethod: string | null;
+  paymentMethodName: string | null;
+  paymentMethodType: PaymentMethodType | null;
+}
+
+/** Los cambios del turno, los más recientes primero. */
+export function loadSessionExchanges(manager: EntityManager, tenantId: string, sessionId: string): Promise<SessionExchangeRecord[]> {
+  const params = new SqlParams();
+  return manager.query<SessionExchangeRecord[]>(
+    `
+    SELECT
+      e.id, e.created_at AS "createdAt", u.name AS "userName", e.new_sale_id AS "newSaleId", e.refund_id AS "refundId",
+      original.invoice_number AS "originalInvoiceNumber", sale.invoice_number AS "newInvoiceNumber",
+      refund.total_refunded AS "refunded", sale.total AS "sold",
+      refund.payment_method AS "paymentMethod", refund.payment_method_name AS "paymentMethodName", refund.payment_method_type AS "paymentMethodType"
+    FROM exchanges e
+    INNER JOIN sales original ON original.id = e.original_sale_id
+    INNER JOIN sales sale ON sale.id = e.new_sale_id
+    INNER JOIN refunds refund ON refund.id = e.refund_id
+    LEFT JOIN users u ON u.id = e.user_id
+    WHERE e.tenant_id = ${params.add(tenantId)} AND e.cash_session_id = ${params.add(sessionId)}
+    ORDER BY e.created_at DESC, e.id
+    `,
+    params.values,
+  );
+}
+
 export const EXPENSE_SELECT: FindOptionsSelect<Expense> = {
   id: true,
   description: true,
@@ -212,6 +250,7 @@ export const REFUND_SELECT: FindOptionsSelect<Refund> = {
     id: true,
     quantity: true,
     priceRefunded: true,
+    amountRefunded: true,
     variant: { id: true, sku: true, product: { id: true, name: true } },
   },
 };

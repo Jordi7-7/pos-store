@@ -17,6 +17,16 @@ export interface TodayRefundsRow {
   refundsCount: Numeric;
 }
 
+/** Los cambios de prenda del rango: sus devoluciones y ventas vienen también en las otras filas. */
+export interface TodayExchangesRow {
+  exchangesCount: Numeric;
+  refunded: Numeric;
+  sold: Numeric;
+  /** Suma, cambio a cambio, de lo que lo devuelto paga de lo nuevo. */
+  covered: Numeric;
+  returnedItemsCount: Numeric;
+}
+
 export interface PaymentMethodRow {
   paymentMethod: string;
   paymentMethodName: string | null;
@@ -66,23 +76,41 @@ function percentage(part: Money, whole: Money): number {
   return whole.isPositive() ? Math.round((part.toNumber() / whole.toNumber()) * 100) : 0;
 }
 
-export function buildToday(sales: TodaySalesRow | undefined, refunds: TodayRefundsRow | undefined): DashboardMetricsDto['today'] {
-  const gross = toMoney(sales?.totalSales);
-  const refunded = toMoney(refunds?.totalRefunded);
-  const net = gross.minus(refunded);
+/**
+ * Las cifras de hoy. Un cambio de prenda cuenta solo por su diferencia: lo que se pagó encima es venta, lo que se
+ * devolvió se muestra con los cambios, y las prendas cambiadas no son ni vendidas de más ni devueltas.
+ */
+export function buildToday(
+  sales: TodaySalesRow | undefined,
+  refunds: TodayRefundsRow | undefined,
+  exchanges: TodayExchangesRow | undefined,
+): DashboardMetricsDto['today'] {
+  const covered = toMoney(exchanges?.covered);
+  const exchangedItems = toNumber(exchanges?.returnedItemsCount);
+  const exchangeReturned = toMoney(exchanges?.refunded).minus(covered);
 
-  const itemsCount = toNumber(sales?.itemsCount);
-  const refundedItems = toNumber(refunds?.refundedItemsCount);
+  const gross = toMoney(sales?.totalSales).minus(covered);
+  const returns = toMoney(refunds?.totalRefunded).minus(toMoney(exchanges?.refunded));
+  const net = gross.minus(returns).minus(exchangeReturned);
+
+  const itemsCount = toNumber(sales?.itemsCount) - exchangedItems;
+  const returnedItems = toNumber(refunds?.refundedItemsCount) - exchangedItems;
 
   return {
     totalSales: gross.toNumber(),
     itemsCount,
     netSales: net.isNegative() ? 0 : net.toNumber(),
-    netItemsCount: Math.max(0, itemsCount - refundedItems),
+    netItemsCount: Math.max(0, itemsCount - returnedItems),
     refunds: {
-      totalRefunded: refunded.toNumber(),
-      itemsCount: refundedItems,
-      count: toNumber(refunds?.refundsCount),
+      totalRefunded: returns.toNumber(),
+      itemsCount: returnedItems,
+      count: toNumber(refunds?.refundsCount) - toNumber(exchanges?.exchangesCount),
+    },
+    exchanges: {
+      count: toNumber(exchanges?.exchangesCount),
+      itemsCount: exchangedItems,
+      charged: toMoney(exchanges?.sold).minus(covered).toNumber(),
+      returned: exchangeReturned.toNumber(),
     },
   };
 }

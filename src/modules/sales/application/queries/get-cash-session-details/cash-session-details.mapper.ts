@@ -5,7 +5,8 @@ import { Refund } from '../../../domain/entities/refund.entity';
 import { PaymentMethod } from '../../../domain/entities/sale-payment.entity';
 import { CONSUMER_FINAL_NAME } from '../../../../customers/domain/consumer-final';
 import { readPaymentSnapshot } from '../../../domain/services/payment-method-rules';
-import { SessionSaleRecord } from './cash-session-details.loaders';
+import { SessionExchangeRecord, SessionSaleRecord } from './cash-session-details.loaders';
+import { settleExchange } from '../../../domain/services/exchange-settlement';
 
 const DEFAULT_CUSTOMER_NAME = CONSUMER_FINAL_NAME;
 const UNSPECIFIED_USER = 'Sin especificar';
@@ -86,6 +87,24 @@ export function toSessionHeader(session: CashSession) {
       code: session.cashRegister?.code ?? null,
     },
     user: { id: session.user?.id ?? null, name: session.user?.name ?? UNSPECIFIED_USER },
+  };
+}
+
+export function toExchangeDetail(exchange: SessionExchangeRecord) {
+  const { charged, returned } = settleExchange(Money.of(exchange.refunded), Money.of(exchange.sold));
+  return {
+    id: exchange.id,
+    createdAt: exchange.createdAt,
+    userName: exchange.userName || UNSPECIFIED_USER,
+    originalInvoiceNumber: exchange.originalInvoiceNumber,
+    newInvoiceNumber: exchange.newInvoiceNumber,
+    newSaleId: exchange.newSaleId,
+    refundId: exchange.refundId,
+    returnedTotal: amount(exchange.refunded),
+    newTotal: amount(exchange.sold),
+    /** Lo que el cliente pagó encima o se le devolvió: lo único que cuenta en las cifras del turno. */
+    charged: charged.toNumber(),
+    returned: returned.toNumber(),
   };
 }
 

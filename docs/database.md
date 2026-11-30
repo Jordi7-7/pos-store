@@ -54,7 +54,7 @@ PostgreSQL 16. El esquema **solo cambia por migraciones** (`synchronize` está d
 | `sales`, `sale_items`, `sale_payments` | Ventas, sus líneas (con costo FIFO y descuentos prorrateados) y sus pagos (código del método y, copiados al cobrar, su nombre y tipo). `invoice_number` formato `SSS-CCC-NNNNNNNNN`; `client_request_id` para idempotencia |
 | `payment_methods` | Métodos de pago de cada tienda: código estable, nombre, tipo (`CASH`, `CARD`, `TRANSFER`, `OTHER`), si pide referencia, activo y orden. Solo hay un método `CASH` (`EFECTIVO`). No se borran: se desactivan |
 | `refunds`, `refund_items` | Devoluciones, con el método por el que se devolvió el dinero (solo las de tipo `CASH` restan de la caja del turno en que se hacen) y lo devuelto por cada línea; `client_request_id` para idempotencia |
-| `exchanges` | Cambios de prenda: une la venta original, la devolución y la venta nueva (los importes salen de estas); `client_request_id` para idempotencia |
+| `exchanges` | Cambios de prenda: une la venta original, la devolución y la venta nueva (los importes salen de estas); `client_request_id` para idempotencia. En las cifras del turno y del panel un cambio cuenta solo por su diferencia (`exchange-settlement.ts`) y se muestra aparte de las devoluciones |
 | `expenses` | Gastos de caja |
 
 `migrations` es la tabla de control de TypeORM.

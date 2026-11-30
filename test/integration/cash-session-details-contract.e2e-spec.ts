@@ -158,6 +158,7 @@ describe('Detalle de un turno de caja: contrato completo de la respuesta', () =>
         { code: 'EFECTIVO', name: 'Efectivo', type: 'CASH', sales: 19, refunds: 4.8 },
         expect.objectContaining({ code: 'TARJETA', type: 'CARD', sales: 20, refunds: 10 }),
       ],
+      exchanges: { count: 0, charged: 0, returned: 0 },
       salesCount: 3,
       expensesCount: 2,
       refundsCount: 2,
@@ -274,7 +275,7 @@ describe('Detalle de un turno de caja: contrato completo de la respuesta', () =>
         createdAt: at('14:00'),
         userName: 'Sin especificar',
         sale: { id: ids.B, invoiceNumber: 'B' },
-        items: [{ id: ids.R2a, variant: { id: ids.shirt, sku: 'CAM-R-M', product: { id: ids['shirt:product'], name: 'Camisa' } }, quantity: 1, priceRefunded: 10 }],
+        items: [{ id: ids.R2a, variant: { id: ids.shirt, sku: 'CAM-R-M', product: { id: ids['shirt:product'], name: 'Camisa' } }, quantity: 1, priceRefunded: 10, amountRefunded: null }],
       },
       {
         id: ids.R1,
@@ -286,7 +287,7 @@ describe('Detalle de un turno de caja: contrato completo de la respuesta', () =>
         createdAt: at('13:00'),
         userName: 'Ex cajera',
         sale: { id: ids.A, invoiceNumber: 'A' },
-        items: [{ id: ids.R1a, variant: { id: ids.old, sku: 'VIEJO-1', product: { id: ids['old:product'], name: 'Producto retirado' } }, quantity: 1, priceRefunded: 4.8 }],
+        items: [{ id: ids.R1a, variant: { id: ids.old, sku: 'VIEJO-1', product: { id: ids['old:product'], name: 'Producto retirado' } }, quantity: 1, priceRefunded: 4.8, amountRefunded: null }],
       },
     ]);
   });

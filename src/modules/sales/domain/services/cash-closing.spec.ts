@@ -55,6 +55,7 @@ describe('summarizeCashSession', () => {
         { code: 'EFECTIVO', name: 'Efectivo', type: 'CASH', sales: 15.1, refunds: 4 },
         { code: 'TARJETA', name: 'Tarjeta', type: 'CARD', sales: 20, refunds: 0 },
       ],
+      exchanges: { count: 0, charged: 0, returned: 0 },
     });
   });
 
@@ -92,5 +93,52 @@ describe('summarizeCashSession', () => {
 
     expect(totals.netSales).toBe(-15);
     expect(totals.totalRefunds).toBe(25);
+  });
+
+  describe('con cambios de prenda', () => {
+    const cash = (amount: number) => legacy(PaymentMethod.EFECTIVO, amount);
+    /** Una venta de 10 y, sobre otra de antes, un cambio: devuelve `refunded` y se lleva `sold`. */
+    const withExchange = (refunded: number, sold: number) =>
+      summarize({
+        sales: [
+          { total: 10, payments: [cash(10)] },
+          { total: sold, payments: sold > 0 ? [cash(sold)] : [] },
+        ],
+        expenseAmounts: [],
+        refunds: [cash(refunded)],
+        exchanges: [{ ...cash(0), refunded, sold }],
+      });
+
+    it('un cambio sin diferencia no suma ventas ni devoluciones', () => {
+      expect(withExchange(9, 9)).toMatchObject({
+        grossSales: 10,
+        netSales: 10,
+        cashSales: 10,
+        totalRefunds: 0,
+        cashRefunds: 0,
+        methods: [{ code: 'EFECTIVO', sales: 10, refunds: 0 }],
+        exchanges: { count: 1, charged: 0, returned: 0 },
+      });
+    });
+
+    it('si el cliente paga encima, las ventas suben solo eso', () => {
+      expect(withExchange(10, 25)).toMatchObject({ grossSales: 25, netSales: 25, cashSales: 25, totalRefunds: 0, exchanges: { count: 1, charged: 15, returned: 0 } });
+    });
+
+    it('si se le devuelve dinero, solo eso cuenta como devuelto', () => {
+      expect(withExchange(10, 6)).toMatchObject({ grossSales: 10, netSales: 6, cashSales: 10, totalRefunds: 4, cashRefunds: 4, exchanges: { count: 1, charged: 0, returned: 4 } });
+    });
+
+    it('el neto y el efectivo de la caja salen igual que contando la venta y la devolución enteras', () => {
+      const whole = summarize({ sales: [{ total: 10, payments: [cash(10)] }, { total: 6, payments: [cash(6)] }], expenseAmounts: [], refunds: [cash(10)] });
+      const settled = withExchange(10, 6);
+
+      expect(settled.netSales).toBe(whole.netSales);
+      expect(settled.cashSales - settled.cashRefunds).toBe(whole.cashSales - whole.cashRefunds);
+    });
+
+    it('un cambio a $0 devuelve todo lo pagado', () => {
+      expect(withExchange(10, 0)).toMatchObject({ grossSales: 10, netSales: 0, totalRefunds: 10, exchanges: { count: 1, charged: 0, returned: 10 } });
+    });
   });
 });

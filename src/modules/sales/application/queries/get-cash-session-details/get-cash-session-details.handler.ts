@@ -15,10 +15,12 @@ import {
   EXPENSE_SELECT,
   REFUND_RELATIONS,
   REFUND_SELECT,
+  loadSessionExchanges,
   loadSessionSales,
 } from './cash-session-details.loaders';
 import {
   toAmount,
+  toExchangeDetail,
   toExpenseDetail,
   toNullableAmount,
   toRefundDetail,
@@ -53,8 +55,9 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
       actionDescription: 'consultar este turno de caja',
     });
 
-    const [sales, expenses, refunds] = await Promise.all([
+    const [sales, exchanges, expenses, refunds] = await Promise.all([
       loadSessionSales(this.sales.manager, tenantId, sessionId),
+      loadSessionExchanges(this.sales.manager, tenantId, sessionId),
       this.expenses.find({
         where: { cashSessionId: sessionId, tenantId },
         select: EXPENSE_SELECT,
@@ -79,6 +82,7 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
         paymentMethodType: refund.paymentMethodType,
         amount: refund.totalRefunded,
       })),
+      exchanges,
     });
 
     // Una sesión cerrada conserva el arqueo guardado; una abierta lo calcula con lo registrado hasta ahora
@@ -107,13 +111,16 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
         totalRefunds: totals.totalRefunds,
         cashRefunds: totals.cashRefunds,
         methods: totals.methods,
-        salesCount: sales.length,
+        exchanges: totals.exchanges,
+        // Un cambio no es un ticket más ni una devolución más: se cuenta aparte
+        salesCount: sales.length - exchanges.length,
         expensesCount: expenses.length,
-        refundsCount: refunds.length,
+        refundsCount: refunds.length - exchanges.length,
       },
       sales: sales.map(toSaleDetail),
       expenses: expenses.map(toExpenseDetail),
       refunds: refunds.map(toRefundDetail),
+      exchanges: exchanges.map(toExchangeDetail),
     };
   }
 

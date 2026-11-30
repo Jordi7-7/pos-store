@@ -36,9 +36,10 @@ export class GetDashboardMetricsHandler implements IQueryHandler<GetDashboardMet
     const timezone = await this.timezoneOf(scope.tenantId);
     const periods = dashboardPeriods(DateTime.now().setZone(timezone));
 
-    const [sales, refunds, payments, topProducts, lowStock, soldYesterday, currentWeek, previousWeekTotal] = await Promise.all([
+    const [sales, refunds, exchanges, payments, topProducts, lowStock, soldYesterday, currentWeek, previousWeekTotal] = await Promise.all([
       this.reads.salesInRange(scope, periods.today),
       this.reads.refundsInRange(scope, periods.today),
+      this.reads.exchangesInRange(scope, periods.today),
       this.reads.paymentsInRange(scope, periods.today),
       this.reads.topProducts(scope, periods.topProductsSince),
       this.reads.lowStockProducts(scope, periods.lowStockActivitySince),
@@ -48,7 +49,7 @@ export class GetDashboardMetricsHandler implements IQueryHandler<GetDashboardMet
     ]);
 
     return {
-      today: buildToday(sales, refunds),
+      today: buildToday(sales, refunds, exchanges),
       paymentMethods: buildPaymentMethods(payments),
       topProducts: buildTopProducts(topProducts, publicBaseUrl()),
       lowStockProducts: buildLowStockProducts(lowStock),

@@ -7,6 +7,7 @@ describe('buildToday', () => {
     const today = buildToday(
       { totalSales: '120.50', itemsCount: '9' },
       { totalRefunded: '20.25', refundedItemsCount: '2', refundsCount: '1' },
+      undefined,
     );
 
     expect(today).toEqual({
@@ -15,23 +16,44 @@ describe('buildToday', () => {
       netSales: 100.25,
       netItemsCount: 7,
       refunds: { totalRefunded: 20.25, itemsCount: 2, count: 1 },
+      exchanges: { count: 0, itemsCount: 0, charged: 0, returned: 0 },
     });
   });
 
   it('las ventas netas nunca son negativas (devolución de ventas de otro día)', () => {
-    const today = buildToday({ totalSales: '10', itemsCount: '1' }, { totalRefunded: '30', refundedItemsCount: '3', refundsCount: '1' });
+    const today = buildToday({ totalSales: '10', itemsCount: '1' }, { totalRefunded: '30', refundedItemsCount: '3', refundsCount: '1' }, undefined);
 
     expect(today.netSales).toBe(0);
     expect(today.netItemsCount).toBe(0);
   });
 
   it('sin ventas ni devoluciones todo es cero', () => {
-    expect(buildToday(undefined, undefined)).toEqual({
+    expect(buildToday(undefined, undefined, undefined)).toEqual({
       totalSales: 0,
       itemsCount: 0,
       netSales: 0,
       netItemsCount: 0,
       refunds: { totalRefunded: 0, itemsCount: 0, count: 0 },
+      exchanges: { count: 0, itemsCount: 0, charged: 0, returned: 0 },
+    });
+  });
+
+  it('un cambio cuenta solo por su diferencia y se muestra aparte de las devoluciones', () => {
+    // Del día: una venta de 10; una devolución de 5 (1 prenda); y tres cambios de 1 prenda cada uno,
+    // sin diferencia (9 por 9), pagando encima (10 por 25) y con dinero de vuelta (10 por 6)
+    const today = buildToday(
+      { totalSales: '50', itemsCount: '4' },
+      { totalRefunded: '34', refundedItemsCount: '4', refundsCount: '4' },
+      { exchangesCount: '3', refunded: '29', sold: '40', covered: '25', returnedItemsCount: '3' },
+    );
+
+    expect(today).toEqual({
+      totalSales: 25,
+      itemsCount: 1,
+      netSales: 16,
+      netItemsCount: 0,
+      refunds: { totalRefunded: 5, itemsCount: 1, count: 1 },
+      exchanges: { count: 3, itemsCount: 3, charged: 15, returned: 4 },
     });
   });
 });

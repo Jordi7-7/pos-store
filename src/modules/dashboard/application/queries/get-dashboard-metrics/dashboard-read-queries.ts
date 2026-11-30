@@ -7,6 +7,7 @@ import {
   LowStockRow,
   PaymentMethodRow,
   SoldYesterdayRow,
+  TodayExchangesRow,
   TodayRefundsRow,
   TodaySalesRow,
   TopProductRow,
@@ -100,6 +101,33 @@ export class DashboardReadQueries {
     return rows[0];
   }
 
+  /** Los cambios de prenda del rango: cuántos, cuánto se devolvió y vendió en ellos y cuántas prendas entraron. */
+  async exchangesInRange(scope: DashboardScope, range: DateRange): Promise<TodayExchangesRow | undefined> {
+    const { params, tenant, branchFilter } = this.scoped(scope);
+    const from = params.add(range.from);
+    const to = params.add(range.to);
+
+    const rows = await this.entityManager.query<TodayExchangesRow[]>(
+      `
+      SELECT
+        COUNT(e.id) AS "exchangesCount",
+        COALESCE(SUM(r.total_refunded), 0) AS "refunded",
+        COALESCE(SUM(s.total), 0) AS "sold",
+        COALESCE(SUM(LEAST(r.total_refunded, s.total)), 0) AS "covered",
+        COALESCE(SUM(items.quantity), 0) AS "returnedItemsCount"
+      FROM exchanges e
+      INNER JOIN refunds r ON r.id = e.refund_id
+      INNER JOIN sales s ON s.id = e.new_sale_id
+      CROSS JOIN LATERAL (SELECT SUM(ri.quantity) AS quantity FROM refund_items ri WHERE ri.refund_id = r.id) items
+      WHERE e.tenant_id = ${tenant}
+        ${branchFilter('e')}
+        AND e.created_at BETWEEN ${from} AND ${to}
+      `,
+      params.values,
+    );
+    return rows[0];
+  }
+
   /**
    * Dinero neto por método en el rango: lo cobrado en las ventas del rango menos lo devuelto en el rango por ese método.
    * Una devolución cuenta el día en que se hace, así que lo de un día anterior no cambia.
@@ -138,10 +166,9 @@ export class DashboardReadQueries {
     );
   }
 
-  /** Variantes más vendidas desde la fecha indicada, con su primera imagen. */
+  /** Variantes más vendidas desde la fecha indicada, descontando lo devuelto o cambiado, con su primera imagen. */
   topProducts(scope: DashboardScope, since: Date): Promise<TopProductRow[]> {
     const { params, tenant, branchFilter } = this.scoped(scope);
-    const refunded = params.add(SaleStatus.REFUNDED);
     const from = params.add(since);
 
     return this.entityManager.query<TopProductRow[]>(
@@ -149,14 +176,14 @@ export class DashboardReadQueries {
       WITH top_variants AS (
         SELECT
           si.variant_id,
-          SUM(si.quantity) AS "quantitySold"
+          SUM(si.quantity - si.refunded_quantity) AS "quantitySold"
         FROM sale_items si
         INNER JOIN sales s ON s.id = si.sale_id
         WHERE s.tenant_id = ${tenant}
           ${branchFilter('s')}
-          AND s.status != ${refunded}
           AND s.created_at >= ${from}
         GROUP BY si.variant_id
+        HAVING SUM(si.quantity - si.refunded_quantity) > 0
         ORDER BY "quantitySold" DESC
         LIMIT ${TOP_PRODUCTS_LIMIT}
       )

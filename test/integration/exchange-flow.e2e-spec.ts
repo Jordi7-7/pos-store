@@ -375,6 +375,118 @@ describe('Cambios de prenda (POST /sales/exchanges)', () => {
     });
   });
 
+  describe('cómo se cuentan en las cifras', () => {
+    interface Shift {
+      session: { openingBalance: number; expectedBalance: number };
+      kpis: {
+        grossSales: number; netSales: number; cashSales: number; totalExpenses: number; totalRefunds: number; cashRefunds: number;
+        salesCount: number; refundsCount: number; exchanges: { count: number; charged: number; returned: number };
+      };
+      exchanges: Array<{ id: string; originalInvoiceNumber: string; newInvoiceNumber: string; returnedTotal: number; newTotal: number; charged: number; returned: number }>;
+    }
+    interface Today {
+      totalSales: number; netSales: number; netItemsCount: number;
+      refunds: { totalRefunded: number; itemsCount: number; count: number };
+      exchanges: { count: number; itemsCount: number; charged: number; returned: number };
+    }
+    const shift = async () => (await api('get', `/sales/cash-sessions/${sessionId}/details`)).body as Shift;
+    const dashboard = async () => (await api('get', `/dashboard/metrics?branchId=${branchId}`)).body as { today: Today; paymentMethods: { total: number }; topProducts: Array<{ sku: string; quantitySold: number }> };
+    const figures = async () => {
+      const [{ kpis, session }, { today, paymentMethods }] = [await shift(), await dashboard()];
+      return { kpis, session, today, collected: paymentMethods.total };
+    };
+    /** Cuánto cambió cada cifra con una operación. */
+    const change = async (operation: () => Promise<unknown>) => {
+      const before = await figures();
+      await operation();
+      const after = await figures();
+      const delta = (pick: (data: Awaited<ReturnType<typeof figures>>) => number) => Math.round((pick(after) - pick(before)) * 100) / 100;
+      return {
+        shift: {
+          gross: delta((d) => d.kpis.grossSales), net: delta((d) => d.kpis.netSales), refunded: delta((d) => d.kpis.totalRefunds), tickets: delta((d) => d.kpis.salesCount),
+          returns: delta((d) => d.kpis.refundsCount), exchanges: delta((d) => d.kpis.exchanges.count), charged: delta((d) => d.kpis.exchanges.charged), givenBack: delta((d) => d.kpis.exchanges.returned),
+          drawer: delta((d) => d.session.expectedBalance),
+        },
+        today: {
+          gross: delta((d) => d.today.totalSales), net: delta((d) => d.today.netSales), returns: delta((d) => d.today.refunds.count), returnedMoney: delta((d) => d.today.refunds.totalRefunded),
+          returnedItems: delta((d) => d.today.refunds.itemsCount), netItems: delta((d) => d.today.netItemsCount), exchanges: delta((d) => d.today.exchanges.count),
+          exchangedItems: delta((d) => d.today.exchanges.itemsCount), charged: delta((d) => d.today.exchanges.charged), givenBack: delta((d) => d.today.exchanges.returned),
+          collected: delta((d) => d.collected),
+        },
+      };
+    };
+    const untouched = {
+      shift: { gross: 0, net: 0, refunded: 0, tickets: 0, returns: 0, exchanges: 1, charged: 0, givenBack: 0, drawer: 0 },
+      today: { gross: 0, net: 0, returns: 0, returnedMoney: 0, returnedItems: 0, netItems: 0, exchanges: 1, exchangedItems: 1, charged: 0, givenBack: 0, collected: 0 },
+    };
+
+    it('un cambio sin diferencia solo se cuenta como cambio: ni venta, ni devolución, ni ticket', async () => {
+      const sale = await sell([{ sku: 'CAM-M', quantity: 1 }]);
+
+      expect(await change(() => exchanged({ sale, returned: [back('CAM-M')], takes: [{ sku: 'CAM-L', quantity: 1 }], difference: 0 }))).toEqual(untouched);
+    });
+
+    it('si el cliente paga encima, las ventas suben solo la diferencia', async () => {
+      const sale = await sell([{ sku: 'CAM-M', quantity: 1 }]);
+
+      expect(await change(() => exchanged({ sale, returned: [back('CAM-M')], takes: [{ sku: 'CHOMPA', quantity: 1 }], difference: 15 }))).toEqual({
+        shift: { ...untouched.shift, gross: 15, net: 15, charged: 15, drawer: 15 },
+        today: { ...untouched.today, gross: 15, net: 15, charged: 15, collected: 15 },
+      });
+    });
+
+    it('si se le devuelve dinero, aparece en los cambios y no como una devolución más', async () => {
+      const sale = await sell([{ sku: 'CAM-M', quantity: 1 }]);
+
+      expect(await change(() => exchanged({ sale, returned: [back('CAM-M')], takes: [{ sku: 'GORRA', quantity: 1 }], difference: -4 }))).toEqual({
+        shift: { ...untouched.shift, net: -4, refunded: 4, givenBack: 4, drawer: -4 },
+        today: { ...untouched.today, net: -4, givenBack: 4, collected: -4 },
+      });
+    });
+
+    it('una devolución sin cambio sigue contando como devolución', async () => {
+      const sale = await sell([{ sku: 'CAM-M', quantity: 1 }]);
+
+      const result = await change(() => created('/sales/refunds', { branchId, saleId: sale.id, cashSessionId: sessionId, reason: 'x', items: [back('CAM-M')] }));
+
+      expect(result.shift).toMatchObject({ refunded: 10, returns: 1, exchanges: 0, drawer: -10 });
+      expect(result.today).toMatchObject({ returns: 1, returnedMoney: 10, returnedItems: 1, netItems: -1, exchanges: 0 });
+    });
+
+    it('el turno lista cada cambio con sus dos ventas y sus cifras suman', async () => {
+      const sale = await sell([{ sku: 'CAM-M', quantity: 1 }]);
+      const receipt = await exchanged({ sale, returned: [back('CAM-M')], takes: [{ sku: 'GORRA', quantity: 1 }], difference: -4 });
+
+      const { exchanges, kpis, session } = await shift();
+
+      expect(exchanges.find((item) => item.id === receipt.id)).toMatchObject({
+        originalInvoiceNumber: sale.invoiceNumber, newInvoiceNumber: receipt.newSale.invoiceNumber, returnedTotal: 10, newTotal: 6, charged: 0, returned: 4,
+      });
+      // Ventas - devoluciones = netas, y lo devuelto en cambios es parte de lo devuelto
+      expect(Math.round((kpis.grossSales - kpis.totalRefunds) * 100) / 100).toBe(kpis.netSales);
+      expect(kpis.exchanges.returned).toBeLessThanOrEqual(kpis.totalRefunds);
+      expect(Math.round((session.openingBalance + kpis.cashSales - kpis.totalExpenses - kpis.cashRefunds) * 100) / 100).toBe(session.expectedBalance);
+    });
+
+    it('los productos más vendidos no cuentan lo que se devolvió al cambiar', async () => {
+      const quantityOf = async (sku: string) => (await dashboard()).topProducts.find((product) => product.sku === sku)?.quantitySold ?? 0;
+      const sale = await sell([{ sku: 'CAM-S', quantity: 100 }]);
+      const [small, large] = [await quantityOf('CAM-S'), await quantityOf('CAM-L')];
+
+      await exchanged({ sale, returned: [back('CAM-S', 40)], takes: [{ sku: 'CAM-L', quantity: 40 }], difference: 0 });
+
+      expect([await quantityOf('CAM-S'), await quantityOf('CAM-L')]).toEqual([small - 40, large + 40]);
+    });
+
+    it('el cierre de caja calcula el mismo efectivo que el arqueo muestra', async () => {
+      const { session } = await shift();
+      const closed = await api('post', `/sales/cash-sessions/${sessionId}/close`).send({ closingBalance: session.expectedBalance });
+
+      expect(closed.body).toMatchObject({ expectedBalance: session.expectedBalance, difference: 0 });
+      expect((await shift()).session.expectedBalance).toBe(session.expectedBalance);
+    });
+  });
+
   it('la migración se puede revertir y volver a aplicar', async () => {
     const exists = async () => (await database.db.query<unknown[]>(`SELECT 1 FROM information_schema.tables WHERE table_name = 'exchanges'`)).length > 0;
     expect(await exists()).toBe(true);

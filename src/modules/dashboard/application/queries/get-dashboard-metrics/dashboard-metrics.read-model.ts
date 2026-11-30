@@ -11,6 +11,13 @@ export interface DashboardMetricsDto {
       itemsCount: number;
       count: number;
     };
+    /** Cambios de prenda, aparte de las devoluciones: prendas cambiadas y dinero que entró o salió por ellos. */
+    exchanges: {
+      count: number;
+      itemsCount: number;
+      charged: number;
+      returned: number;
+    };
   };
   paymentMethods: {
     total: number;
