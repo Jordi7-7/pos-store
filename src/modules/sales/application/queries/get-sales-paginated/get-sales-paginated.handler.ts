@@ -3,6 +3,7 @@ import { Between, EntityManager } from 'typeorm';
 import { GetSalesPaginatedQuery } from './get-sales-paginated.query';
 import { Sale } from '../../../domain/entities/sale.entity';
 import { parseReportDates } from '../../../../reports/application/queries/parse-dates.helper';
+import { loadSaleHistories } from '../../services/sale-history';
 import { RedisService } from '../../../../../common/redis/redis.service';
 import { assertUserCanAccessBranch } from '../../../../../common/security/branch-access.helper';
 
@@ -63,10 +64,11 @@ export class GetSalesPaginatedHandler implements IQueryHandler<GetSalesPaginated
       .orderBy('sale.createdAt', 'DESC')
       .skip((query.page - 1) * query.limit)
       .take(query.limit);
-    const [data, total] = await salesQuery.getManyAndCount();
+    const [sales, total] = await salesQuery.getManyAndCount();
+    const historyOf = await loadSaleHistories(this.entityManager, query.tenantId, sales.map((sale) => sale.id));
 
     return {
-      data,
+      data: sales.map((sale) => ({ ...sale, ...historyOf(sale.id) })),
       meta: {
         total,
         page: query.page,

@@ -345,6 +345,50 @@ describe('Cambios de prenda (POST /sales/exchanges)', () => {
     }
   }, 60000);
 
+  describe('qué pasó con las prendas de una venta', () => {
+    interface History {
+      units: { sold: number; exchanged: number; returned: number };
+      fromExchange: boolean;
+    }
+    const byInvoice = async (invoice: string) =>
+      (await api('get', `/sales/invoice/${invoice}`)).body as History & { items: Array<{ sku: string; refundedQty: number; exchangedQty: number }> };
+    const listed = async (invoice: string) =>
+      ((await api('get', '/sales/paginated?limit=100')).body as { data: Array<History & { invoiceNumber: string }> }).data.find((sale) => sale.invoiceNumber === invoice)!;
+    const inShift = async (invoice: string) =>
+      ((await api('get', `/sales/cash-sessions/${sessionId}/details`)).body as { sales: Array<History & { invoiceNumber: string }> }).sales.find((sale) => sale.invoiceNumber === invoice)!;
+
+    it('separa lo cambiado de lo devuelto, en la venta, en la lista y en el turno', async () => {
+      // La misma prenda en dos líneas: lo cambiado se reparte entre ellas
+      const sale = await sell([{ sku: 'CAM-M', quantity: 1 }, { sku: 'GORRA', quantity: 1 }, { sku: 'CAM-M', quantity: 2 }]);
+      const receipt = await exchanged({ sale, returned: [back('CAM-M', 2)], takes: [{ sku: 'CAM-L', quantity: 2 }], difference: 0 });
+      await created('/sales/refunds', { branchId, saleId: sale.id, cashSessionId: sessionId, reason: 'x', items: [back('GORRA')] });
+
+      const original = { units: { sold: 4, exchanged: 2, returned: 1 }, fromExchange: false };
+      for (const seen of [await byInvoice(sale.invoiceNumber), await listed(sale.invoiceNumber), await inShift(sale.invoiceNumber)]) {
+        expect(seen).toMatchObject(original);
+      }
+      // De sus dos devoluciones, una es la del cambio
+      const { refunds, exchanges } = (await api('get', `/sales/invoice/${sale.invoiceNumber}`)).body as { refunds: Array<{ id: string; reason: string }>; exchanges: Array<{ refundId: string }> };
+      expect(refunds.filter((refund) => exchanges.some((item) => item.refundId === refund.id)).map((refund) => refund.reason)).toEqual(['Cambio de prenda']);
+
+      const lines = (await byInvoice(sale.invoiceNumber)).items.map((item) => [item.sku, item.refundedQty, item.exchangedQty]);
+      expect(lines.sort()).toEqual([['CAM-M', 1, 1], ['CAM-M', 1, 1], ['GORRA', 1, 0]]);
+
+      const next = { units: { sold: 2, exchanged: 0, returned: 0 }, fromExchange: true };
+      for (const seen of [await byInvoice(receipt.newSale.invoiceNumber), await listed(receipt.newSale.invoiceNumber), await inShift(receipt.newSale.invoiceNumber)]) {
+        expect(seen).toMatchObject(next);
+      }
+    });
+
+    it('la venta nueva que se vuelve a cambiar queda como cambiada y sigue viniendo de un cambio', async () => {
+      const sale = await sell([{ sku: 'CAM-M', quantity: 1 }]);
+      const first = await exchanged({ sale, returned: [back('CAM-M')], takes: [{ sku: 'CAM-S', quantity: 1 }], difference: 0 });
+      await exchanged({ sale: first.newSale, returned: [back('CAM-S')], takes: [{ sku: 'CAM-L', quantity: 1 }], difference: 0 });
+
+      expect(await listed(first.newSale.invoiceNumber)).toMatchObject({ units: { sold: 1, exchanged: 1, returned: 0 }, fromExchange: true });
+    });
+  });
+
   describe('permisos', () => {
     it('hacen falta los dos permisos: devolver y vender', async () => {
       const onlyRefunds = await userWith('devoluciones', [APP_PERMISSIONS.SALES_REFUND]);

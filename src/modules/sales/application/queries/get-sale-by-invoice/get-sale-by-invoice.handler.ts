@@ -5,6 +5,8 @@ import { IsNull, Repository } from 'typeorm';
 import { GetSaleByInvoiceQuery } from './get-sale-by-invoice.query';
 import { readPaymentSnapshot } from '../../../domain/services/payment-method-rules';
 import { findSaleExchanges } from '../../services/exchange-receipts';
+import { loadSaleHistories } from '../../services/sale-history';
+import { exchangedPerLine } from '../../../domain/services/sale-units';
 import { Sale } from '../../../domain/entities/sale.entity';
 import { Refund } from '../../../domain/entities/refund.entity';
 import { SaleStatus } from '../../../../../common/enums/sale-status.enum';
@@ -71,7 +73,14 @@ export class GetSaleByInvoiceHandler implements IQueryHandler<GetSaleByInvoiceQu
       order: { createdAt: 'ASC' },
     });
 
-    const exchanges = await findSaleExchanges(this.saleRepo.manager, tenantId, sale.id);
+    const [exchanges, historyOf] = await Promise.all([
+      findSaleExchanges(this.saleRepo.manager, tenantId, sale.id),
+      loadSaleHistories(this.saleRepo.manager, tenantId, [sale.id]),
+    ]);
+    const exchangedOfLine = exchangedPerLine(
+      sale.items.map((item) => ({ variantId: item.variantId, refundedQuantity: Number(item.refundedQuantity || 0) })),
+      exchanges.filter((exchange) => exchange.originalSale.id === sale.id).flatMap((exchange) => exchange.returned),
+    );
 
     // Map to a clean response the frontend can consume
     return {
@@ -84,6 +93,8 @@ export class GetSaleByInvoiceHandler implements IQueryHandler<GetSaleByInvoiceQu
       status: sale.status,
       /** Cambios en los que aparece: el que creó esta venta y los que devolvieron prendas de ella. */
       exchanges,
+      /** Qué pasó con sus prendas (cambiadas y devueltas) y si esta venta nació de un cambio. */
+      ...historyOf(sale.id),
       branchId: sale.branchId,
       cashSessionId: sale.cashSessionId,
       createdAt: sale.createdAt,
@@ -117,7 +128,7 @@ export class GetSaleByInvoiceHandler implements IQueryHandler<GetSaleByInvoiceQu
       customer: sale.customer
         ? { id: sale.customer.id, name: sale.customer.name }
         : null,
-      items: sale.items.map((item) => {
+      items: sale.items.map((item, index) => {
         const attrs = (item.variant?.attributeValues ?? [])
           .map((av) => `${av.attribute?.name ?? ''}: ${av.value}`)
           .join(' / ');
@@ -139,6 +150,8 @@ export class GetSaleByInvoiceHandler implements IQueryHandler<GetSaleByInvoiceQu
           attributes: attrs,
           quantity: originalQty,
           refundedQty,
+          /** De las que volvieron, las que fueron en un cambio. */
+          exchangedQty: exchangedOfLine[index],
           refundableQty,
           price: unitPrice,
           cost: Number(item.cost || 0),

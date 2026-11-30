@@ -27,6 +27,7 @@ import {
   toSaleDetail,
   toSessionHeader,
 } from './cash-session-details.mapper';
+import { loadSaleHistories } from '../../services/sale-history';
 import { RedisService } from '../../../../../common/redis/redis.service';
 import { assertUserCanAccessBranch } from '../../../../../common/security/branch-access.helper';
 
@@ -73,6 +74,8 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
       }),
     ]);
 
+    const historyOf = await loadSaleHistories(this.sales.manager, tenantId, sales.map((sale) => sale.id));
+
     const totals = summarizeCashSession({
       sales,
       expenseAmounts: expenses.map((expense) => expense.amount),
@@ -117,7 +120,7 @@ export class GetCashSessionDetailsHandler implements IQueryHandler<GetCashSessio
         expensesCount: expenses.length,
         refundsCount: refunds.length - exchanges.length,
       },
-      sales: sales.map(toSaleDetail),
+      sales: sales.map((sale) => ({ ...toSaleDetail(sale), ...historyOf(sale.id) })),
       expenses: expenses.map(toExpenseDetail),
       refunds: refunds.map(toRefundDetail),
       exchanges: exchanges.map(toExchangeDetail),

@@ -18,9 +18,11 @@ export interface ExchangeReceipt {
   branchAddress: string;
   userName: string;
   customerName: string;
+  /** La devolución de este cambio: así quien la lista sabe que no es una devolución suelta. */
+  refundId: string;
   originalSale: { id: string; invoiceNumber: string | null };
   newSale: { id: string; invoiceNumber: string | null };
-  returned: Array<ExchangeReceiptItem & { amount: number }>;
+  returned: Array<ExchangeReceiptItem & { variantId: string; amount: number }>;
   returnedTotal: number;
   taken: Array<ExchangeReceiptItem & { price: number; discountAmount: number; total: number }>;
   newTotal: number;
@@ -46,9 +48,10 @@ export function toExchangeReceipt(exchange: Exchange): ExchangeReceipt {
     branchAddress: exchange.branch?.address ?? '',
     userName: exchange.user?.name ?? 'Sin especificar',
     customerName: newSale.customer?.name || CONSUMER_FINAL_NAME,
+    refundId: refund.id,
     originalSale: { id: exchange.originalSale.id, invoiceNumber: exchange.originalSale.invoiceNumber },
     newSale: { id: newSale.id, invoiceNumber: newSale.invoiceNumber },
-    returned: refund.items.map((item) => ({ ...describeItem(item), amount: Number(item.amountRefunded ?? 0) })),
+    returned: refund.items.map((item) => ({ ...describeItem(item), variantId: item.variantId, amount: Number(item.amountRefunded ?? 0) })),
     returnedTotal: returnedTotal.toNumber(),
     taken: newSale.items.map((item) => ({ ...describeItem(item), price: Number(item.price), discountAmount: Number(item.discountAmount), total: Number(item.total) })),
     newTotal: newTotal.toNumber(),

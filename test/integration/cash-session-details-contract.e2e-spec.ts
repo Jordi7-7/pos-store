@@ -177,6 +177,8 @@ describe('Detalle de un turno de caja: contrato completo de la respuesta', () =>
     expect(sales).toEqual([
       {
         id: ids.B,
+        units: { sold: 1, exchanged: 0, returned: 0 },
+        fromExchange: false,
         invoiceNumber: 'B',
         subtotal: 10,
         total: 10,
@@ -198,6 +200,8 @@ describe('Detalle de un turno de caja: contrato completo de la respuesta', () =>
       },
       {
         id: ids.A,
+        units: { sold: 3, exchanged: 0, returned: 0 },
+        fromExchange: false,
         invoiceNumber: 'A',
         subtotal: 25,
         total: 22,
@@ -237,6 +241,8 @@ describe('Detalle de un turno de caja: contrato completo de la respuesta', () =>
       },
       {
         id: ids.C,
+        units: { sold: 0, exchanged: 0, returned: 0 },
+        fromExchange: false,
         invoiceNumber: 'C',
         subtotal: 7,
         total: 7,
