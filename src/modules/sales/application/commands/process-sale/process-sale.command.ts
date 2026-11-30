@@ -1,18 +1,6 @@
-export interface SaleItemInput {
-  variantId: string;
-  quantity: number;
-  price: number;
-  discountType?: string;
-  discountRate?: number;
-  discountAmount?: number;
-}
+import type { SaleItemInput, SalePaymentInput } from '../../services/sale-registration';
 
-export interface SalePaymentInput {
-  /** Código de un método de pago de la tienda. */
-  paymentMethod: string;
-  amount: number;
-  referenceNumber?: string;
-}
+export type { SaleItemInput, SalePaymentInput };
 
 export class ProcessSaleCommand {
   constructor(

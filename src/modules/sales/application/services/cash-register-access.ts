@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { AppException } from '../../../../../common/errors/app.exception';
-import { ErrorCode } from '../../../../../common/errors/error-codes';
+import { AppException } from '../../../../common/errors/app.exception';
+import { ErrorCode } from '../../../../common/errors/error-codes';
 
 interface AccessRow {
   is_owner: boolean;

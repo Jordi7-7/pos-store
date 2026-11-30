@@ -7,7 +7,7 @@ import * as branchAccess from '../../../../../common/security/branch-access.help
 import { PaymentMethod } from '../../../domain/entities/sale-payment.entity';
 import { ProcessSaleCommand, SaleItemInput } from './process-sale.command';
 import { ProcessSaleHandler } from './process-sale.handler';
-import * as registerAccess from '../shared/cash-register-access';
+import * as registerAccess from '../../services/cash-register-access';
 
 describe('ProcessSaleHandler (validaciones previas a persistir)', () => {
   const transaction = jest.fn();

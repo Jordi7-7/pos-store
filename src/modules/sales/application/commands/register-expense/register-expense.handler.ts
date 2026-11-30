@@ -6,8 +6,8 @@ import { Expense } from '../../../domain/entities/expense.entity';
 import { findBranchOrFail } from '../../../../branches/application/services/branch-lookup';
 import { CashSession } from '../../../domain/entities/cash-session.entity';
 import { CashSessionStatus } from '../../../domain/enums/cash-session-status.enum';
-import { lockCashSession } from '../shared/cash-session-lock';
-import { assertUserAssignedToCashRegister } from '../shared/cash-register-access';
+import { lockCashSession } from '../../services/cash-session-lock';
+import { assertUserAssignedToCashRegister } from '../../services/cash-register-access';
 import { AppException } from '../../../../../common/errors/app.exception';
 import { ErrorCode } from '../../../../../common/errors/error-codes';
 

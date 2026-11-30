@@ -10,8 +10,8 @@ import { Sale } from '../../../domain/entities/sale.entity';
 import { Expense } from '../../../domain/entities/expense.entity';
 import { Refund } from '../../../domain/entities/refund.entity';
 import { cashDifference, expectedCashBalance } from '../../../domain/services/cash-closing';
-import { lockCashSession } from '../shared/cash-session-lock';
-import { assertUserAssignedToCashRegister } from '../shared/cash-register-access';
+import { lockCashSession } from '../../services/cash-session-lock';
+import { assertUserAssignedToCashRegister } from '../../services/cash-register-access';
 import { AppException } from '../../../../../common/errors/app.exception';
 import { ErrorCode } from '../../../../../common/errors/error-codes';
 

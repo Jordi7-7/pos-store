@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { GetSaleByInvoiceQuery } from './get-sale-by-invoice.query';
 import { readPaymentSnapshot } from '../../../domain/services/payment-method-rules';
+import { findSaleExchanges } from '../../services/exchange-receipts';
 import { Sale } from '../../../domain/entities/sale.entity';
 import { Refund } from '../../../domain/entities/refund.entity';
 import { SaleStatus } from '../../../../../common/enums/sale-status.enum';
@@ -70,6 +71,8 @@ export class GetSaleByInvoiceHandler implements IQueryHandler<GetSaleByInvoiceQu
       order: { createdAt: 'ASC' },
     });
 
+    const exchanges = await findSaleExchanges(this.saleRepo.manager, tenantId, sale.id);
+
     // Map to a clean response the frontend can consume
     return {
       id: sale.id,
@@ -79,6 +82,8 @@ export class GetSaleByInvoiceHandler implements IQueryHandler<GetSaleByInvoiceQu
       subtotal: Number(sale.subtotal),
       discountAmount: Number(sale.discountAmount),
       status: sale.status,
+      /** Cambios en los que aparece: el que creó esta venta y los que devolvieron prendas de ella. */
+      exchanges,
       branchId: sale.branchId,
       cashSessionId: sale.cashSessionId,
       createdAt: sale.createdAt,

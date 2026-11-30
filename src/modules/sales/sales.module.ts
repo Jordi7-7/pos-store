@@ -10,6 +10,10 @@ import { Expense } from './domain/entities/expense.entity';
 import { Refund } from './domain/entities/refund.entity';
 import { RefundItem } from './domain/entities/refund-item.entity';
 import { TenantPaymentMethod } from './domain/entities/tenant-payment-method.entity';
+import { Exchange } from './domain/entities/exchange.entity';
+import { CreateExchangeHandler } from './application/commands/create-exchange/create-exchange.handler';
+import { QuoteExchangeHandler } from './application/queries/quote-exchange/quote-exchange.handler';
+import { ExchangesController } from './infrastructure/controllers/exchanges.controller';
 import { CreatePaymentMethodHandler } from './application/commands/create-payment-method/create-payment-method.handler';
 import { UpdatePaymentMethodHandler } from './application/commands/update-payment-method/update-payment-method.handler';
 import { ReorderPaymentMethodsHandler } from './application/commands/reorder-payment-methods/reorder-payment-methods.handler';
@@ -48,10 +52,11 @@ import { CashRegistersController } from './infrastructure/controllers/cash-regis
       Refund,
       RefundItem,
       TenantPaymentMethod,
+      Exchange,
     ]),
     CqrsModule,
   ],
-  controllers: [SalesController, CashRegistersController, PaymentMethodsController],
+  controllers: [SalesController, CashRegistersController, PaymentMethodsController, ExchangesController],
   providers: [
     ProcessSaleHandler,
     OpenCashSessionHandler,
@@ -75,6 +80,8 @@ import { CashRegistersController } from './infrastructure/controllers/cash-regis
     UpdatePaymentMethodHandler,
     ReorderPaymentMethodsHandler,
     GetPaymentMethodsHandler,
+    CreateExchangeHandler,
+    QuoteExchangeHandler,
   ],
 })
 export class SalesModule {}

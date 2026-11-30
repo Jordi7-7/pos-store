@@ -49,7 +49,7 @@ Forma de toda respuesta de error:
 | `CASH_REGISTER_BUSY` | 409 | sales | La {register.name} ya tiene un turno abierto (por {openedByName}). Debes cerrar ese turno o seleccionar otra caja. | `cashRegisterName`, `openedBy` |
 | `CASH_REGISTER_HAS_OPEN_SESSION` | 409 | sales | No puedes desactivar una caja con un turno abierto. Cierra el turno primero. | `cashRegisterId` |
 | `CASH_REGISTER_INACTIVE` | 409 | sales | La {register.name} está desactivada y no se puede abrir. | `cashRegisterName` |
-| `CASH_REGISTER_NOT_ASSIGNED` | 403 | sales | No tienes asignada esta caja registradora para {actionDescription}. | — |
+| `CASH_REGISTER_NOT_ASSIGNED` | 403 | sales | No tienes ninguna caja registradora asignada para operar. Contacta a un administrador. | — |
 | `CASH_REGISTER_NOT_AUTHORIZED` | 403 | sales | No tienes autorización para operar en la {register.name}. | `cashRegisterName` |
 | `CASH_REGISTER_NOT_FOUND` | 404 | sales | Caja registradora no encontrada | — |
 | `CASH_SESSION_NOT_FOUND` | 404 | sales | Sesión de caja no encontrada. | `id`, `sessionId` |
@@ -68,6 +68,7 @@ Forma de toda respuesta de error:
 | `EMAIL_TAKEN` | 409 | auth, users | Ese correo ya está registrado en otra cuenta. | `email` |
 | `EMPTY_INVENTORY_DOCUMENT` | 400 | products | El {noun} debe tener al menos un producto. | — |
 | `EMPTY_PURCHASE` | 400 | purchases | La compra debe tener al menos un producto. | — |
+| `EXCHANGE_TOTAL_CHANGED` | 409 | sales | Los importes del cambio ya no son los que se mostraron; revísalos y confirma otra vez. | `difference`, `expectedDifference` |
 | `FORBIDDEN` | 403 | auth | Solicitud de sesión web no válida. | — |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | products, sales | Ese identificador ya se usó en otro movimiento distinto. | — |
 | `IMAGES_NOT_FOUND` | 404 | products | Una o más imágenes de la variante no existen. | — |
@@ -91,7 +92,7 @@ Forma de toda respuesta de error:
 | `MEDIA_IN_USE` | 409 | media | No se puede eliminar la imagen porque está asignada a uno o más productos. | — |
 | `MEDIA_NOT_FOUND` | 404 | media | Imagen no encontrada. | — |
 | `MEDIA_NOT_OWNED` | 403 | media | El archivo no pertenece a esta tienda. | — |
-| `NO_OPEN_CASH_SESSION` | 409 | sales | No hay una sesión de caja abierta en esta sucursal. | `branchId`, `cashSessionId` |
+| `NO_OPEN_CASH_SESSION` | 409 | sales | No se puede registrar el gasto porque no hay una sesión de caja abierta en esta sucursal. | `branchId`, `cashSessionId` |
 | `OFFLINE_REFERENCE_TAKEN` | 409 | sales | Ese número provisional ya se usó en otra venta. | — |
 | `ONBOARDING_UNAUTHORIZED` | 401 | auth | No autorizado | — |
 | `OWNER_ONLY_EDITS_SELF` | 403 | users | Solo el propietario puede modificar su propia cuenta. | — |

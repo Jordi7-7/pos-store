@@ -4,7 +4,7 @@ import { DomainError } from '../../../../../common/domain/domain.error';
 import { ErrorCode } from '../../../../../common/errors/error-codes';
 import { RedisService } from '../../../../../common/redis/redis.service';
 import * as branchAccess from '../../../../../common/security/branch-access.helper';
-import * as registerAccess from '../shared/cash-register-access';
+import * as registerAccess from '../../services/cash-register-access';
 import { ProcessRefundCommand, RefundItemInput } from './process-refund.command';
 import { ProcessRefundHandler } from './process-refund.handler';
 

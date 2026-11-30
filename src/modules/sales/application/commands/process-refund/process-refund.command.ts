@@ -1,8 +1,6 @@
-export interface RefundItemInput {
-  variantId: string;
-  saleItemId?: string;
-  quantity: number;
-}
+import type { RefundRequest } from '../../../domain/services/refund-plan';
+
+export type RefundItemInput = RefundRequest;
 
 export class ProcessRefundCommand {
   constructor(
@@ -15,5 +13,7 @@ export class ProcessRefundCommand {
     public readonly items: RefundItemInput[],
     /** Código del método con el que se devuelve el dinero; sin él, efectivo. */
     public readonly paymentMethod?: string,
+    /** Identificador de este intento: un reintento con el mismo valor no devuelve otra vez. */
+    public readonly clientRequestId?: string,
   ) {}
 }

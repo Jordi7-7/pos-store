@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import { ErrorCode } from '../../../../../common/errors/error-codes';
+import { ErrorCode } from '../../../../common/errors/error-codes';
 import { assertUserAssignedToCashRegister } from './cash-register-access';
 
 describe('assertUserAssignedToCashRegister', () => {

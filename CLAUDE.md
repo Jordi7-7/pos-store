@@ -23,6 +23,7 @@ Contexto y reglas para cualquier sesión de trabajo en este repositorio. **Léel
 - **Estados como `varchar` en la BD**, `enum` solo en el código (el dueño rechazó enums de Postgres). Columnas con enum de TS: `type: 'varchar'` explícito.
 - **Dinero con `Money`** (centavos exactos), nunca `number` con flotantes.
 - **Métodos de pago por tienda** (`payment_methods`, tipos `CASH`, `CARD`, `TRANSFER`, `OTHER`): solo el efectivo afecta a la caja y da vuelto. Al devolver se elige por dónde sale el dinero (sin indicarlo, efectivo). Cada cobro y devolución guarda el nombre y el tipo del método.
+- **Cambios de prenda** (`POST /sales/exchanges`): una sola transacción que devuelve y vende, con reintentos seguros. Cambiar la talla o el color del mismo producto no cuesta nada (se respeta lo pagado); un producto distinto va a precio actual. La regla vive en `exchange-pricing.ts` y la web la consulta por `/sales/exchanges/quote`, no la repite.
 - **Panel:** cada venta suma el día en que se hace y cada devolución resta el día en que se hace; los días pasados no cambian.
 - **Sucursales:** quien no es propietario necesita asignación explícita; el propietario (`isOwner`) lo puede todo. Cualquier cajero asignado a una caja puede usar su turno abierto. El cajero puede cambiar el precio a mano.
 - **Nadie concede más permisos de los que tiene** (`PERMISSION_ESCALATION`).
@@ -80,7 +81,7 @@ Si bajan los tests o suben las supresiones de lint, algo se rompió (últimas ci
 
 ## Mapa rápido de archivos clave
 - Reglas del núcleo: `src/modules/sales/domain/services/{sale-pricing,cash-closing,refund-plan,invoice-number}.ts`, `src/modules/products/domain/services/stock-rules.ts`, `src/modules/products/domain/sku.ts`, `src/modules/reports/domain/inventory-valuation.ts`.
-- Inventario/caja: `src/modules/products/application/services/{inventory-stock,initial-stock,base-sku,sku-conflict}.ts`, `src/modules/sales/application/commands/shared/{cash-session-lock,invoice-number,cash-register-access}.ts`.
+- Inventario/caja: `src/modules/products/application/services/{inventory-stock,initial-stock,base-sku,sku-conflict}.ts`, `src/modules/sales/application/services/{cash-session-lock,invoice-number,cash-register-access}.ts`.
 - Seguridad: `src/common/security/{branch-access.helper,privilege-escalation,tenant-ownership,permissions.helper}.ts`, `src/modules/auth/domain/{login-throttle,effective-permissions,default-roles}.ts`, `src/modules/auth/services/auth-token.service.ts`.
 - Errores: `src/common/errors/{error-codes,app.exception,all-exceptions.filter,database-errors}.ts`.
 - Utilidades: `src/common/utils/{like,pagination,query-values,sql-params,timezone}.ts`, `src/common/domain/money.ts`.

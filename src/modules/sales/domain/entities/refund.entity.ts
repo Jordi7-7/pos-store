@@ -1,4 +1,4 @@
-import { Entity, Column, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn, OneToMany, Index } from 'typeorm';
 import { BaseEntity } from '../../../../common/database/base.entity';
 import { Tenant } from '../../../tenants/domain/entities/tenant.entity';
 import { Branch } from '../../../branches/domain/entities/branch.entity';
@@ -9,7 +9,11 @@ import { ColumnNumericTransformer } from '../../../../common/database/numeric-tr
 import { RefundItem } from './refund-item.entity';
 import { PaymentMethodType } from '../enums/payment-method-type.enum';
 
+/** Índice único que impide registrar dos veces la misma devolución reintentada por el cliente. */
+export const REFUND_CLIENT_REQUEST_INDEX = 'UQ_refunds_tenant_client_request';
+
 @Entity('refunds')
+@Index(REFUND_CLIENT_REQUEST_INDEX, ['tenantId', 'clientRequestId'], { unique: true, where: '"client_request_id" IS NOT NULL' })
 export class Refund extends BaseEntity {
   @Column({ name: 'tenant_id', type: 'uuid' })
   tenantId: string;
@@ -61,6 +65,9 @@ export class Refund extends BaseEntity {
 
   @Column({ name: 'payment_method_type', type: 'varchar', nullable: true })
   paymentMethodType: PaymentMethodType | null;
+
+  @Column({ name: 'client_request_id', type: 'varchar', length: 64, nullable: true })
+  clientRequestId: string | null;
 
   @Column({ name: 'user_id', type: 'uuid', nullable: true })
   userId: string | null;

@@ -141,6 +141,7 @@ export enum ErrorCode {
   InvalidSaleAmounts = 'INVALID_SALE_AMOUNTS',
   InsufficientPayment = 'INSUFFICIENT_PAYMENT',
   InvalidRefund = 'INVALID_REFUND',
+  ExchangeTotalChanged = 'EXCHANGE_TOTAL_CHANGED',
 
   // Métodos de pago
   PaymentMethodNotFound = 'PAYMENT_METHOD_NOT_FOUND',

@@ -1,10 +1,10 @@
 import { HttpStatus } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { CashRegister } from '../../../domain/entities/cash-register.entity';
-import { CashSession } from '../../../domain/entities/cash-session.entity';
-import { formatInvoiceNumber } from '../../../domain/services/invoice-number';
-import { AppException } from '../../../../../common/errors/app.exception';
-import { ErrorCode } from '../../../../../common/errors/error-codes';
+import { CashRegister } from '../../domain/entities/cash-register.entity';
+import { CashSession } from '../../domain/entities/cash-session.entity';
+import { formatInvoiceNumber } from '../../domain/services/invoice-number';
+import { AppException } from '../../../../common/errors/app.exception';
+import { ErrorCode } from '../../../../common/errors/error-codes';
 
 /**
  * Toma el siguiente número de factura de la caja de la sesión. La fila de la caja se bloquea hasta
@@ -19,16 +19,21 @@ export async function reserveInvoiceNumber(
   const registerRepo = manager.getRepository(CashRegister);
 
   const registerId = cashSession.cashRegisterId ?? (await findOrCreateMainRegister(manager, tenantId, branchId)).id;
-
-  const register = await registerRepo.findOne({ where: { id: registerId }, lock: { mode: 'pessimistic_write' } });
-  if (!register) {
-    throw new AppException(ErrorCode.CashRegisterNotFound, 'Caja registradora no encontrada.', HttpStatus.NOT_FOUND);
-  }
+  const register = await lockCashRegister(manager, registerId);
 
   const invoiceNumber = formatInvoiceNumber(cashSession.branch.code, register.code, register.nextInvoiceNumber);
   register.nextInvoiceNumber += 1;
   await registerRepo.save(register);
   return invoiceNumber;
+}
+
+/** La fila de la caja, bloqueada hasta el final de la transacción: es lo que ordena la numeración de sus ventas. */
+export async function lockCashRegister(manager: EntityManager, registerId: string): Promise<CashRegister> {
+  const register = await manager.getRepository(CashRegister).findOne({ where: { id: registerId }, lock: { mode: 'pessimistic_write' } });
+  if (!register) {
+    throw new AppException(ErrorCode.CashRegisterNotFound, 'Caja registradora no encontrada.', HttpStatus.NOT_FOUND);
+  }
+  return register;
 }
 
 async function findOrCreateMainRegister(manager: EntityManager, tenantId: string, branchId: string): Promise<CashRegister> {

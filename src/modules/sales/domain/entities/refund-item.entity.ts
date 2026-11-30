@@ -36,4 +36,15 @@ export class RefundItem extends BaseEntity {
     transformer: new ColumnNumericTransformer(),
   })
   priceRefunded: number;
+
+  /** Lo devuelto por estas unidades, exacto (el precio unitario está redondeado). Nulo en devoluciones de versiones anteriores. */
+  @Column({
+    name: 'amount_refunded',
+    type: 'numeric',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    transformer: new ColumnNumericTransformer(),
+  })
+  amountRefunded: number | null;
 }

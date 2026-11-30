@@ -28,6 +28,16 @@ export async function lockBranchStock(manager: EntityManager, branchId: string, 
   });
 }
 
+/**
+ * Bloquea las filas de stock de varias variantes siempre en el mismo orden (por id): dos operaciones con los mismos
+ * productos en distinto orden no se bloquean entre sí.
+ */
+export async function lockStockInOrder(manager: EntityManager, branchId: string, variantIds: readonly string[]): Promise<void> {
+  for (const variantId of [...new Set(variantIds)].sort((a, b) => a.localeCompare(b))) {
+    await lockBranchStock(manager, branchId, variantId);
+  }
+}
+
 export interface ConsumeStockInput {
   branchId: string;
   variantId: string;

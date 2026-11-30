@@ -53,7 +53,8 @@ PostgreSQL 16. El esquema **solo cambia por migraciones** (`synchronize` está d
 | `cash_sessions` | Turnos de caja (`OPEN`/`CLOSED`), saldo de apertura/cierre, `expected_balance`, `difference` |
 | `sales`, `sale_items`, `sale_payments` | Ventas, sus líneas (con costo FIFO y descuentos prorrateados) y sus pagos (código del método y, copiados al cobrar, su nombre y tipo). `invoice_number` formato `SSS-CCC-NNNNNNNNN`; `client_request_id` para idempotencia |
 | `payment_methods` | Métodos de pago de cada tienda: código estable, nombre, tipo (`CASH`, `CARD`, `TRANSFER`, `OTHER`), si pide referencia, activo y orden. Solo hay un método `CASH` (`EFECTIVO`). No se borran: se desactivan |
-| `refunds`, `refund_items` | Devoluciones, con el método por el que se devolvió el dinero; solo las de tipo `CASH` restan de la caja del turno en que se hacen |
+| `refunds`, `refund_items` | Devoluciones, con el método por el que se devolvió el dinero (solo las de tipo `CASH` restan de la caja del turno en que se hacen) y lo devuelto por cada línea; `client_request_id` para idempotencia |
+| `exchanges` | Cambios de prenda: une la venta original, la devolución y la venta nueva (los importes salen de estas); `client_request_id` para idempotencia |
 | `expenses` | Gastos de caja |
 
 `migrations` es la tabla de control de TypeORM.
@@ -73,6 +74,7 @@ PostgreSQL 16. El esquema **solo cambia por migraciones** (`synchronize` está d
 | `cash_sessions` | `UQ_cash_sessions_open_per_register` | **Una sola sesión abierta por caja** |
 | `sales` | `IDX_sales_tenant_invoice_number` | Folio único por tienda |
 | `payment_methods` | `UQ_payment_methods_tenant_code`, `UQ_payment_methods_tenant_name_ci` | Código y nombre (sin distinguir mayúsculas) únicos por tienda |
+| `refunds`, `exchanges` | `UQ_refunds_tenant_client_request`, `UQ_exchanges_tenant_client_request` | `(tenant_id, client_request_id)`: un reintento no devuelve ni cambia dos veces |
 | `sales` | `UQ_sales_tenant_client_request` | `(tenant_id, client_request_id)` cuando no es nulo: impide duplicar una venta reintentada |
 
 Los traductores de violaciones únicas a errores de negocio están en `src/common/errors/database-errors.ts` (`isUniqueViolation`) y `src/modules/products/application/services/sku-conflict.ts` (`translatingSkuConflict`).
@@ -81,7 +83,7 @@ Los traductores de violaciones únicas a errores de negocio están en `src/commo
 
 La mayoría de los defectos reales encontrados en este proyecto fueron carreras (dos peticiones que pasan una comprobación a la vez). Patrones en uso:
 
-- **Bloquear siempre en el mismo orden.** Las filas de stock se bloquean ordenadas por `variantId` (`lockBranchStock` / `consumeStock` / `receiveStock` en `src/modules/products/application/services/inventory-stock.ts`); dos ventas o compras con los mismos productos en orden distinto causaban *deadlocks*.
+- **Bloquear siempre en el mismo orden.** Las filas de stock se bloquean ordenadas por `variantId` (`lockStockInOrder` / `lockBranchStock` / `consumeStock` / `receiveStock` en `src/modules/products/application/services/inventory-stock.ts`); dos ventas o compras con los mismos productos en orden distinto causaban *deadlocks*. Un cambio de prenda toma antes la fila de la caja y todo su stock, en el mismo orden que una venta.
 - **Upsert y luego bloqueo** de `product_stocks` (no se puede bloquear una fila que aún no existe).
 - **Turno de caja:** `lockCashSession` (`FOR UPDATE` para cerrar, `FOR SHARE` para vender/devolver/gastar) → el cierre calcula el arqueo sin ventas en curso.
 - **Numeración de facturas:** bloqueo pesimista de la fila de `cash_registers` (`reserveInvoiceNumber`).

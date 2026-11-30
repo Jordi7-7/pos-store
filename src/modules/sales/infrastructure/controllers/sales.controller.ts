@@ -238,6 +238,7 @@ export class SalesController {
         dto.reason,
         dto.items,
         dto.paymentMethod,
+        dto.clientRequestId,
       ),
     );
   }

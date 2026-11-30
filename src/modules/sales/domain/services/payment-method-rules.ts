@@ -89,13 +89,13 @@ const inactive = (method: PaymentMethodRules): DomainError =>
 export function resolveSalePayment<T extends { paymentMethod: string; referenceNumber?: string }>(
   payment: T,
   methods: ReadonlyMap<string, PaymentMethodRules>,
-  options: { offline: boolean },
+  options: { offline: boolean; referenceOptional?: boolean },
 ): PaymentMethodSnapshot & { referenceNumber: string | null } {
   const method = findMethod(methods, payment.paymentMethod);
   const referenceNumber = payment.referenceNumber?.trim() || null;
   if (!options.offline) {
     if (!method.isActive && !isDefaultPaymentCode(method.code)) throw inactive(method);
-    if (method.requiresReference && !referenceNumber) {
+    if (method.requiresReference && !referenceNumber && !options.referenceOptional) {
       throw new DomainError(ErrorCode.PaymentReferenceRequired, `Escribe el número de referencia del pago con "${method.name}".`, { paymentMethod: method.code });
     }
   }
