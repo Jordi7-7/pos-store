@@ -9,16 +9,22 @@ import { ReportsController } from './infrastructure/controllers/reports.controll
 import { GetSalesCostReportHandler } from './application/queries/get-sales-cost-report/get-sales-cost-report.handler';
 import { GetValuedInventoryHandler } from './application/queries/get-valued-inventory/get-valued-inventory.handler';
 import { GetProductSalesReportHandler } from './application/queries/get-product-sales-report/get-product-sales-report.handler';
+import { GetStockPhotosHandler } from './application/queries/get-stock-photos/get-stock-photos.handler';
+import { GetProductPhotoHandler } from './application/queries/get-product-photo/get-product-photo.handler';
+import { MediaModule } from '../media/media.module';
 
 const QueryHandlers = [
   GetSalesCostReportHandler,
   GetValuedInventoryHandler,
   GetProductSalesReportHandler,
+  GetStockPhotosHandler,
+  GetProductPhotoHandler,
 ];
 
 @Module({
   imports: [
     CqrsModule,
+    MediaModule,
     TypeOrmModule.forFeature([Sale, SaleItem, PurchaseOrder, Expense]),
   ],
   providers: [...QueryHandlers],

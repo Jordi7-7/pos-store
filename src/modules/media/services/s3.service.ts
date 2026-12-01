@@ -1,11 +1,16 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, NoSuchKey } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import * as crypto from 'crypto';
 import { AppException } from '../../../common/errors/app.exception';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import { ALLOWED_IMAGE_TYPES } from './safe-image-fetcher';
+
+export interface StoredFile {
+  body: Uint8Array;
+  contentType: string;
+}
 
 @Injectable()
 export class S3Service {
@@ -104,6 +109,19 @@ export class S3Service {
     }
   }
 
+
+  /** El contenido de un archivo; `null` si la clave no existe. */
+  async getFile(key: string): Promise<StoredFile | null> {
+    try {
+      const response = await this.s3Client.send(new GetObjectCommand({ Bucket: this.bucketName, Key: key }));
+      if (!response.Body) return null;
+      return { body: await response.Body.transformToByteArray(), contentType: response.ContentType ?? 'application/octet-stream' };
+    } catch (error) {
+      if (error instanceof NoSuchKey) return null;
+      this.logger.error(`Failed to read S3/R2 asset for Key: ${key}`, error);
+      throw error;
+    }
+  }
 
   async uploadFileBuffer(
     tenantId: string,

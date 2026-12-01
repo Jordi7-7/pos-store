@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Header, Param, ParseUUIDPipe, Query, StreamableFile } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { GetReportDto } from '../dtos/get-report.dto';
 import { GetValuedInventoryDto } from '../dtos/get-valued-inventory.dto';
@@ -9,6 +9,11 @@ import { GetValuedInventoryQuery } from '../../application/queries/get-valued-in
 import { GetProductSalesReportQuery } from '../../application/queries/get-product-sales-report/get-product-sales-report.query';
 import { RequirePermissions } from '../../../auth/decorators/permissions.decorator';
 import { APP_PERMISSIONS } from '../../../../common/enums/permissions.enum';
+import { GetStockPhotosDto } from '../dtos/get-stock-photos.dto';
+import { GetStockPhotosQuery } from '../../application/queries/get-stock-photos/get-stock-photos.query';
+import { GetProductPhotoQuery } from '../../application/queries/get-product-photo/get-product-photo.query';
+import type { StoredFile } from '../../../media/services/s3.service';
+import type { StockPhotoPage } from '../../application/read-models/stock-photos';
 
 @Controller('reports')
 export class ReportsController {
@@ -72,5 +77,31 @@ export class ReportsController {
         isOwner,
       ),
     );
+  }
+
+  @Get('stock-photos')
+  @RequirePermissions(APP_PERMISSIONS.REPORTS_GET)
+  async getStockPhotos(
+    @CurrentUser('tenantId') tenantId: string,
+    @CurrentUser('sub') userId: string,
+    @CurrentUser('isOwner') isOwner: boolean,
+    @Query() query: GetStockPhotosDto,
+  ): Promise<StockPhotoPage> {
+    const { page, limit, ...filters } = query;
+    return this.queryBus.execute<GetStockPhotosQuery, StockPhotoPage>(
+      new GetStockPhotosQuery(tenantId, filters, page, limit === undefined ? undefined : parseLimit(limit), userId, isOwner),
+    );
+  }
+
+  @Get('product-photos/:imageId')
+  @RequirePermissions(APP_PERMISSIONS.REPORTS_GET)
+  @Header('Cache-Control', 'private, max-age=3600')
+  async getProductPhoto(
+    @CurrentUser('tenantId') tenantId: string,
+    @Param('imageId', ParseUUIDPipe) imageId: string,
+  ): Promise<StreamableFile> {
+    const file = await this.queryBus.execute<GetProductPhotoQuery, StoredFile>(new GetProductPhotoQuery(tenantId, imageId));
+    const type = file.contentType.startsWith('image/') ? file.contentType : 'application/octet-stream';
+    return new StreamableFile(file.body, { type, length: file.body.byteLength });
   }
 }

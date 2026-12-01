@@ -5,6 +5,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import request, { Response } from 'supertest';
 import { APP_PERMISSIONS } from '../../src/common/enums/permissions.enum';
 import { AppModule } from '../../src/app.module';
+import { S3Service } from '../../src/modules/media/services/s3.service';
 import { configureApp } from '../../src/app.setup';
 import { startTestDatabase, TestDatabase } from './support/integration-database';
 
@@ -321,6 +322,35 @@ describe('API por HTTP: flujo completo y contrato de errores', () => {
       }
 
       expectErrorEnvelope(await api('post', '/auth/login', undefined, attackerIp).send({ email: 'duena', password, tenantSlug: slug }), 429, 'TOO_MANY_ATTEMPTS');
+    });
+  });
+
+  describe('inventario con fotos (GET /reports/stock-photos y /reports/product-photos/:id)', () => {
+    it('lee los filtros de la dirección y no devuelve el costo', async () => {
+      const all = await api('get', '/reports/stock-photos?photoFilter=ALL&stockFilter=ALL&categoryIds=&search=&page=1&limit=1', ownerToken);
+      expect(all.status).toBe(200);
+      expect(all.body).toMatchObject({ meta: { page: 1, limit: 1 } });
+      expect((all.body as { data: unknown[] }).data).toHaveLength(1);
+      expect(JSON.stringify(all.body)).not.toMatch(/purchasePrice|cost/i);
+
+      expectErrorEnvelope(await api('get', '/reports/stock-photos?stockFilter=otro', ownerToken), 400, 'VALIDATION_FAILED');
+      expectErrorEnvelope(await api('get', '/reports/stock-photos'), 401, 'AUTH_TOKEN_MISSING');
+    });
+
+    it('entrega los bytes de una foto con su tipo', async () => {
+      const [{ tenantId }] = await database.db.query<Array<{ tenantId: string }>>(`SELECT tenant_id AS "tenantId" FROM branches WHERE id = $1`, [branchId]);
+      const [{ id }] = await database.db.query<Array<{ id: string }>>(`INSERT INTO product_images (tenant_id, url) VALUES ($1, 'http/foto.jpg') RETURNING id`, [tenantId]);
+      const getFile = jest.spyOn(app.get(S3Service), 'getFile').mockResolvedValue({ body: new Uint8Array([255, 216, 255, 217]), contentType: 'image/jpeg' });
+
+      const response = await api('get', `/reports/product-photos/${id}`, ownerToken);
+
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toBe('image/jpeg');
+      expect(response.headers['cache-control']).toBe('private, max-age=3600');
+      expect([...(response.body as Buffer)]).toEqual([255, 216, 255, 217]);
+      expect(getFile).toHaveBeenCalledWith('http/foto.jpg');
+      expectErrorEnvelope(await api('get', `/reports/product-photos/${id}`), 401, 'AUTH_TOKEN_MISSING');
+      getFile.mockRestore();
     });
   });
 
