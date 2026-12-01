@@ -5,8 +5,8 @@
 ## Cifras medidas
 | Comprobación | Resultado | Fecha |
 |---|---|---|
-| `pnpm test` (unitarios) | 516 en verde, 80 suites | 2026-11-26 |
-| `pnpm test:integration` | 559 en verde, 39 suites (Postgres y Redis reales); `web-auth-flow` › logout y `http-flow` (`ECONNRESET` bajo carga) son intermitentes | 2026-11-25 |
+| `pnpm test` (unitarios) | 574 en verde, 87 suites | 2026-11-30 |
+| `pnpm test:integration` | 650 en verde, 46 suites (Postgres y Redis reales); `web-auth-flow` › logout y `http-flow` (`ECONNRESET` bajo carga) son intermitentes | 2026-11-30 |
 | `scripts/reconcile-inventory.sql` (base de desarrollo) | documentos y contadores coherentes; cadena de saldos del kardex sin anomalías; **7 de 7.502** filas de existencia no cuadran con las capas FIFO (ver abajo) | 2026-11-24 |
 | Supresiones de lint (`eslint-suppressions.json`) | 125 (empezó en 538) | 2026-11-26 |
 
@@ -27,6 +27,9 @@ Si una cifra baja o las supresiones suben, algo se rompió.
 - **Importación por variantes con 5 atributos por fila** (2026-11-26; antes 4), para productos como la mochila de cuatro piezas y cierre. Desplegar el backend antes que la web.
 - **Orden de las opciones de un atributo:** columna `attribute_values.sort_order` (migración `1794300000000`, **pendiente de aplicar en producción**), `GET /products/attributes` las devuelve ordenadas y `PUT /products/attributes/:id/values/order` fija el orden (exige la lista completa; `ATTRIBUTE_ORDER_STALE` si cambió). Las opciones nuevas, a mano o por importación, van al final. El test de migraciones de proveedores ya no depende de cuántas migraciones hay después de la suya.
 - **Importación por variantes:** `POST /products/import-variants` (una fila por variante; `dryRun` valida y cuenta sin escribir; informe de errores por fila; crea categorías, atributos y valores que falten y todo en una transacción). Planificador puro en `domain/import-plan.ts`. Máximo 2.000 filas. Reutiliza los casos de uso de alta, así que valida igual que la pantalla. El importador antiguo de productos simples (`/products/import`) sigue como estaba.
+
+## Hecho el 2026-11-30 (comiteado en `dev`, sin publicar al escribir esto)
+- **Inventario con fotos:** `GET /reports/stock-photos` (variantes agrupadas por producto; filtros de sucursal, categorías, texto, existencias y con/sin foto; pagina por producto; sin costo) y `GET /reports/product-photos/:imageId` (los bytes de una foto, para que la web la meta en un PDF o un Excel: su política de seguridad no le deja pedirla al almacenamiento). Ambos con `action:reports.get`. Sin migraciones. La descarga desde R2 real **no se ha probado** (en los tests el almacenamiento es simulado). **Desplegar antes que la web.**
 
 ## Conciliación de inventario
 `scripts/reconcile-inventory.sql` (solo lectura) compara la existencia (`product_stocks`) con las capas FIFO y revisa los documentos y su numeración. En la base de **desarrollo** hay 7 filas de la tienda de pruebas que no cuadran (CAM-001, HL6895, HM-130, HM130, HM131, KH8784, WA0436); son anteriores a los documentos de inventario (último movimiento entre agosto y octubre) y el dueño decidió **dejarlas** porque son datos de prueba (2026-11-22). Ejecutar el script en producción antes y después de migrar (`deployment.md` §4).
