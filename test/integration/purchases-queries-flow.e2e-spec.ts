@@ -166,8 +166,19 @@ describe('Consultas de compras, kardex y roles', () => {
       expect(result.errors[' CQ-2 ']).toBeUndefined();
     });
 
+    it('devuelve por SKU el id, el nombre y el costo del producto para armar las filas del ingreso, y nada de los que no existen', async () => {
+      const result = await validate([
+        { sku: 'CQ-1', quantity: 2 },
+        { sku: 'NO-EXISTE', quantity: 1 },
+        { sku: ' CQ-2 ', quantity: 1 },
+      ]);
+      expect(Object.keys(result.variants).sort()).toEqual([' CQ-2 ', 'CQ-1']);
+      expect(result.variants['CQ-1']).toEqual({ id: variantId, sku: 'CQ-1', productName: 'CQ-1', purchasePrice: expect.any(Number) });
+      expect(result.variants[' CQ-2 ']?.id).toBe(otherVariantId);
+    });
+
     it('una lista vacía no tiene errores y más de 3000 filas se rechaza', async () => {
-      expect(await validate([])).toEqual({ errors: {}, names: {} });
+      expect(await validate([])).toEqual({ errors: {}, names: {}, variants: {} });
       const tooMany = Array.from({ length: 3001 }, (_, i) => ({ sku: `S-${i}`, quantity: 1 }));
       await expect(validate(tooMany)).rejects.toMatchObject({ code: 'IMPORT_LIMIT_EXCEEDED' });
     });
