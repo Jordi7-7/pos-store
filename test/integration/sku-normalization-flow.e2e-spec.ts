@@ -21,8 +21,6 @@ import { ValidateImportProductsHandler } from '../../src/modules/products/applic
 import { ValidateImportProductsQuery } from '../../src/modules/products/application/queries/validate-import-products/validate-import-products.query';
 import { ProductVariant } from '../../src/modules/products/domain/entities/product-variant.entity';
 import { Product } from '../../src/modules/products/domain/entities/product.entity';
-import { ImportPurchasesCommand } from '../../src/modules/purchases/application/commands/import-purchases/import-purchases.command';
-import { ImportPurchasesHandler } from '../../src/modules/purchases/application/commands/import-purchases/import-purchases.handler';
 import { ValidateImportPurchasesHandler } from '../../src/modules/purchases/application/queries/validate-import-purchases/validate-import-purchases.handler';
 import { ValidateImportPurchasesQuery } from '../../src/modules/purchases/application/queries/validate-import-purchases/validate-import-purchases.query';
 import { redisStub, seedTenant, SeededTenant, startTestDatabase, TestDatabase } from './support/integration-database';
@@ -130,18 +128,14 @@ describe('SKU: normalización a mayúsculas', () => {
       expect(errors['nuevo-1']).toBeUndefined();
     });
 
-    it('un archivo de compras en minúsculas encuentra las variantes, tanto al validar como al importar', async () => {
+    it('un archivo de compras en minúsculas encuentra las variantes al validar', async () => {
       const validation = await new ValidateImportPurchasesHandler(db.manager).execute(
         new ValidateImportPurchasesQuery(shop.tenantId, [{ sku: 'cam-roja', quantity: 2 }, { sku: ' gor-rojo ', quantity: 1 }, { sku: 'no-existe', quantity: 1 }]),
       );
       expect(validation.names).toMatchObject({ 'cam-roja': 'Producto   cam-roja ', ' gor-rojo ': 'Familia gor' });
       expect(Object.keys(validation.errors)).toEqual(['no-existe']);
 
-      await new ImportPurchasesHandler(db.manager, redisStub).execute(
-        new ImportPurchasesCommand(shop.tenantId, shop.ownerId, shop.branchId, [{ sku: 'cam-roja', quantity: 3 }, { sku: 'GOR-VERDE', quantity: 2 }], 'F-MIN'),
-      );
-      const stock = await db.query(`SELECT SUM(s.quantity)::int AS total FROM product_stocks s JOIN product_variants v ON v.id = s.variant_id WHERE v.sku IN ('CAM-ROJA', 'GOR-VERDE')`);
-      expect(stock[0].total).toBe(5);
+      expect(validation.variants['cam-roja']?.sku).toBe('CAM-ROJA');
     });
   });
 

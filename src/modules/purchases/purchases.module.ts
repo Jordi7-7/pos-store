@@ -13,7 +13,6 @@ import { UpdateSupplierHandler } from './application/commands/update-supplier/up
 import { DeleteSupplierHandler } from './application/commands/delete-supplier/delete-supplier.handler';
 import { RegisterPurchaseHandler } from './application/commands/register-purchase/register-purchase.handler';
 import { CancelPurchaseOrderHandler } from './application/commands/cancel-purchase-order/cancel-purchase-order.handler';
-import { ImportPurchasesHandler } from './application/commands/import-purchases/import-purchases.handler';
 import { ValidateImportPurchasesHandler } from './application/queries/validate-import-purchases/validate-import-purchases.handler';
 import { GetPurchasesHandler } from './application/queries/get-purchases/get-purchases.handler';
 import { GetSuppliersHandler } from './application/queries/get-suppliers/get-suppliers.handler';
@@ -40,7 +39,6 @@ import { PurchasesController } from './infrastructure/controllers/purchases.cont
     DeleteSupplierHandler,
     RegisterPurchaseHandler,
     CancelPurchaseOrderHandler,
-    ImportPurchasesHandler,
     ValidateImportPurchasesHandler,
     GetPurchasesHandler,
     GetSuppliersHandler,

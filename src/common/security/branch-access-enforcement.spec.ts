@@ -9,8 +9,6 @@ import { ImportProductsCommand } from '../../modules/products/application/comman
 import { ImportProductsHandler } from '../../modules/products/application/commands/import-products/import-products.handler';
 import { CancelPurchaseOrderCommand } from '../../modules/purchases/application/commands/cancel-purchase-order/cancel-purchase-order.command';
 import { CancelPurchaseOrderHandler } from '../../modules/purchases/application/commands/cancel-purchase-order/cancel-purchase-order.handler';
-import { ImportPurchasesCommand } from '../../modules/purchases/application/commands/import-purchases/import-purchases.command';
-import { ImportPurchasesHandler } from '../../modules/purchases/application/commands/import-purchases/import-purchases.handler';
 import { RegisterPurchaseCommand } from '../../modules/purchases/application/commands/register-purchase/register-purchase.command';
 import { RegisterPurchaseHandler } from '../../modules/purchases/application/commands/register-purchase/register-purchase.handler';
 
@@ -55,14 +53,6 @@ describe('Acceso a sucursal en comandos de stock y compras', () => {
       () =>
         new RegisterPurchaseHandler(entityManager, redis).execute(
           new RegisterPurchaseCommand('t1', 'u1', 's1', 'b1', null, [{ variantId: 'v1', quantity: 1, purchasePrice: 1 }]),
-        ),
-      'b1',
-    ],
-    [
-      'ImportPurchases',
-      () =>
-        new ImportPurchasesHandler(entityManager, redis).execute(
-          new ImportPurchasesCommand('t1', 'u1', 'b1', [{ sku: 'A', quantity: 1, purchasePrice: 1 }] as never),
         ),
       'b1',
     ],

@@ -7,8 +7,6 @@ import { ProductStock } from '../../src/modules/products/domain/entities/product
 import { ProductVariant } from '../../src/modules/products/domain/entities/product-variant.entity';
 import { CancelPurchaseOrderCommand } from '../../src/modules/purchases/application/commands/cancel-purchase-order/cancel-purchase-order.command';
 import { CancelPurchaseOrderHandler } from '../../src/modules/purchases/application/commands/cancel-purchase-order/cancel-purchase-order.handler';
-import { ImportPurchasesCommand } from '../../src/modules/purchases/application/commands/import-purchases/import-purchases.command';
-import { ImportPurchasesHandler } from '../../src/modules/purchases/application/commands/import-purchases/import-purchases.handler';
 import { RegisterPurchaseCommand, RegisterPurchaseItemInput } from '../../src/modules/purchases/application/commands/register-purchase/register-purchase.command';
 import { RegisterPurchaseHandler } from '../../src/modules/purchases/application/commands/register-purchase/register-purchase.handler';
 import { PurchaseOrder } from '../../src/modules/purchases/domain/entities/purchase-order.entity';
@@ -21,7 +19,7 @@ import { InventoryMovementType } from '../../src/common/enums/inventory-movement
  * Compras con los handlers reales sobre Postgres: registrar, importar y cancelar, con sus
  * efectos en stock, lotes, kardex y costo promedio.
  */
-describe('Compras: registrar, importar y cancelar', () => {
+describe('Compras: registrar y cancelar', () => {
   let database: TestDatabase;
   let db: DataSource;
   let shop: SeededTenant;
@@ -41,11 +39,6 @@ describe('Compras: registrar, importar y cancelar', () => {
 
   const cancel = (purchaseOrderId: string, tenantId = shop.tenantId) =>
     new CancelPurchaseOrderHandler(db.manager, redisStub).execute(new CancelPurchaseOrderCommand(tenantId, shop.ownerId, purchaseOrderId));
-
-  const importPurchase = (items: Array<{ sku: string; quantity: number }>, invoice?: string) =>
-    new ImportPurchasesHandler(db.manager, redisStub).execute(
-      new ImportPurchasesCommand(shop.tenantId, shop.ownerId, shop.branchId, items, invoice),
-    );
 
   const stockOf = async (variantId: string): Promise<number> => {
     const stock = await db.getRepository(ProductStock).findOneBy({ branchId: shop.branchId, variantId });
@@ -323,58 +316,6 @@ describe('Compras: registrar, importar y cancelar', () => {
 
       await expect(cancel(order.id, other.tenantId)).rejects.toMatchObject({ code: 'PURCHASE_ORDER_NOT_FOUND' });
       expect(await stockOf(variantId)).toBe(1);
-    });
-  });
-
-  describe('importar compras por SKU', () => {
-    it('ingresa el stock al costo actual de cada variante y crea una sola orden', async () => {
-      const first = await seedVariant(db, shop.tenantId, 'IMP-A', { purchasePrice: 2.5 });
-      const second = await seedVariant(db, shop.tenantId, 'IMP-B', { purchasePrice: 4 });
-
-      const order = await importPurchase([{ sku: 'IMP-A', quantity: 4 }, { sku: 'IMP-B', quantity: 2 }], 'LOTE-9');
-
-      expect(Number(order.totalAmount)).toBe(18); // 4 × 2.50 + 2 × 4.00
-      expect(order.invoiceNumber).toBe('LOTE-9');
-      expect(await stockOf(first)).toBe(4);
-      expect(await stockOf(second)).toBe(2);
-      expect((await movementsOf(first)).map((movement) => movement.reason)).toEqual(['COMPRA']);
-    });
-
-    it('sin número de factura usa IMP-MASIVO', async () => {
-      await seedVariant(db, shop.tenantId, 'IMP-C');
-      const order = await importPurchase([{ sku: 'IMP-C', quantity: 1 }]);
-      expect(order.invoiceNumber).toBe('IMP-MASIVO');
-    });
-
-    it('SKUs inexistentes se rechazan indicando cuáles, sin importar nada', async () => {
-      const variantId = await seedVariant(db, shop.tenantId, 'IMP-D');
-      const before = await countOrders();
-
-      await expect(importPurchase([{ sku: 'IMP-D', quantity: 1 }, { sku: 'NO-EXISTE', quantity: 1 }])).rejects.toMatchObject({
-        code: 'SKUS_NOT_FOUND',
-        details: { skus: ['NO-EXISTE'] },
-      });
-
-      expect(await countOrders()).toBe(before);
-      expect(await stockOf(variantId)).toBe(0);
-    });
-
-    it('una cantidad cero o negativa se rechaza sin importar nada', async () => {
-      const variantId = await seedVariant(db, shop.tenantId, 'IMP-E');
-
-      await expect(importPurchase([{ sku: 'IMP-E', quantity: 5 }, { sku: 'IMP-E', quantity: 0 }])).rejects.toMatchObject({ code: 'INVALID_QUANTITY' });
-      expect(await stockOf(variantId)).toBe(0);
-    });
-
-    it('rechaza una importación vacía o de más de 3000 filas', async () => {
-      await expect(importPurchase([])).rejects.toMatchObject({ code: 'IMPORT_EMPTY' });
-      const tooMany = Array.from({ length: 3001 }, () => ({ sku: 'IMP-A', quantity: 1 }));
-      await expect(importPurchase(tooMany)).rejects.toMatchObject({ code: 'IMPORT_LIMIT_EXCEEDED', details: { received: 3001, max: 3000 } });
-    });
-
-    it('no importa SKUs de otra tienda', async () => {
-      await seedVariant(db, other.tenantId, 'SOLO-AJENA');
-      await expect(importPurchase([{ sku: 'SOLO-AJENA', quantity: 1 }])).rejects.toMatchObject({ code: 'SKUS_NOT_FOUND' });
     });
   });
 });

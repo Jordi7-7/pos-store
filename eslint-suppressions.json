@@ -168,7 +168,7 @@
   },
   "src/modules/purchases/infrastructure/controllers/purchases.controller.ts": {
     "@typescript-eslint/no-unsafe-return": {
-      "count": 9
+      "count": 8
     }
   },
   "src/modules/reports/infrastructure/controllers/reports.controller.ts": {

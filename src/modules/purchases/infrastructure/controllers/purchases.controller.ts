@@ -10,8 +10,7 @@ import { RegisterPurchaseCommand } from '../../application/commands/register-pur
 import { CancelPurchaseOrderCommand } from '../../application/commands/cancel-purchase-order/cancel-purchase-order.command';
 import { GetSuppliersQuery } from '../../application/queries/get-suppliers/get-suppliers.query';
 import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
-import { ValidateImportPurchasesDto, ImportPurchasesDto } from '../dtos/import-purchases.dto';
-import { ImportPurchasesCommand } from '../../application/commands/import-purchases/import-purchases.command';
+import { ValidateImportPurchasesDto } from '../dtos/import-purchases.dto';
 import { ValidateImportPurchasesQuery } from '../../application/queries/validate-import-purchases/validate-import-purchases.query';
 import { GetPurchasesQuery } from '../../application/queries/get-purchases/get-purchases.query';
 import { GetPurchasesByVariantQuery } from '../../application/queries/get-purchases-by-variant/get-purchases-by-variant.query';
@@ -159,18 +158,6 @@ export class PurchasesController {
   ) {
     return this.queryBus.execute(
       new ValidateImportPurchasesQuery(tenantId, dto.items),
-    );
-  }
-
-  @Post('import')
-  @RequirePermissions(APP_PERMISSIONS.PURCHASES_IMPORT)
-  async importPurchases(
-    @CurrentUser('tenantId') tenantId: string,
-    @CurrentUser('sub') userId: string,
-    @Body() dto: ImportPurchasesDto,
-  ) {
-    return this.commandBus.execute(
-      new ImportPurchasesCommand(tenantId, userId, dto.branchId, dto.items, dto.invoiceNumber, dto.supplierId),
     );
   }
 }
