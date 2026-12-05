@@ -4,15 +4,15 @@ import { GetProductsQuery } from './get-products.query';
 import { Product } from '../../../domain/entities/product.entity';
 import { ProductType } from '../../../domain/enums/product-type.enum';
 import { PaginatedProductsResponseDto, ProductListItemResponseDto } from '../../read-models/product-response';
-import { containsPattern } from '../../../../../common/utils/like';
 import { stockStatusCondition } from './stock-status-filter';
+import { searchCondition } from './search-filter';
 
 @QueryHandler(GetProductsQuery)
 export class GetProductsHandler implements IQueryHandler<GetProductsQuery> {
   constructor(private readonly entityManager: EntityManager) {}
 
   async execute(query: GetProductsQuery): Promise<PaginatedProductsResponseDto> {
-    const { tenantId, page = 1, limit = 10, search, productType, branchId, stockStatus } = query;
+    const { tenantId, page = 1, limit = 10, search, productType, branchId, stockStatus, searchField, searchMatch, categoryId } = query;
     const repo = this.entityManager.getRepository(Product);
     const take = limit;
     const skip = (page - 1) * limit;
@@ -35,11 +35,12 @@ export class GetProductsHandler implements IQueryHandler<GetProductsQuery> {
       .where('product.tenantId = :tenantId', { tenantId });
 
     if (search && search.trim() !== '') {
-      const searchTerm = containsPattern(search);
-      qb.andWhere(
-        '(product.name ILIKE :searchTerm OR product.baseSku ILIKE :searchTerm OR variants.sku ILIKE :searchTerm OR variants.barcode ILIKE :searchTerm)',
-        { searchTerm },
-      );
+      const { sql, params } = searchCondition(search, searchField, searchMatch);
+      qb.andWhere(sql, params);
+    }
+
+    if (categoryId) {
+      qb.andWhere('product.categoryId = :categoryId', { categoryId });
     }
 
     if (productType && (productType === ProductType.SIMPLE || productType === ProductType.VARIABLE)) {

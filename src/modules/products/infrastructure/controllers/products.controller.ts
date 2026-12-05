@@ -35,6 +35,8 @@ import { CurrentUser } from '../../../auth/decorators/current-user.decorator';
 import { InventoryMovementsFilterDto } from '../dtos/inventory-movements-filter.dto';
 import { InventoryMovementReason } from '../../../../common/enums/inventory-movement-reason.enum';
 import { StockStatus } from '../../domain/enums/stock-status.enum';
+import { ProductSearchField } from '../../domain/enums/product-search-field.enum';
+import { ProductSearchMatch } from '../../domain/enums/product-search-match.enum';
 import { permissionForDocumentKind } from '../../domain/services/inventory-document-rules';
 import type { JwtUserPayload } from '../../../auth/interfaces/jwt-user-payload.interface';
 import { meetsRequirement } from '../../../auth/domain/permission-check';
@@ -258,6 +260,9 @@ export class ProductsController {
     @Query('stockStatus', new ParseEnumPipe(StockStatus, { optional: true })) stockStatus?: StockStatus,
     /** Antiguo, de la casilla «Solo con stock»: equivale a `stockStatus=IN_STOCK`. Se retira cuando no quede una web que lo envíe. */
     @Query('inStockOnly') inStockOnly?: string | boolean,
+    @Query('searchField', new ParseEnumPipe(ProductSearchField, { optional: true })) searchField?: ProductSearchField,
+    @Query('searchMatch', new ParseEnumPipe(ProductSearchMatch, { optional: true })) searchMatch?: ProductSearchMatch,
+    @Query('categoryId', new ParseUUIDPipe({ optional: true })) categoryId?: string,
   ) {
     const p = page ? Number(page) : undefined;
     const l = limit ? Number(limit) : undefined;
@@ -265,7 +270,7 @@ export class ProductsController {
     const status = stockStatus ?? (inStockOnly === 'true' || inStockOnly === true ? StockStatus.IN_STOCK : undefined);
 
     return this.queryBus.execute<GetProductsQuery, PaginatedProductsResponseDto>(
-      new GetProductsQuery(tenantId, p, l, search, type, b, status),
+      new GetProductsQuery(tenantId, p, l, search, type, b, status, searchField, searchMatch, categoryId),
     );
   }
 

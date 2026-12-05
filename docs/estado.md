@@ -17,6 +17,7 @@ Si una cifra baja o las supresiones suben, algo se rompió.
 - **Offline (solo ventas, móvil):** `POST /sales/offline`, `GET /products/pos/catalog` y `GET /products/pos/stock?branchId=` hechos y commiteados (2026-11-11). Detalle en `deployment.md`.
 - **Documentos de inventario y kardex completo:** entradas, salidas, conteos y traslados, con las migraciones `1794…` (comiteado el 2026-11-24).
 - **Filtro de existencias del listado de productos:** `GET /products?stockStatus=IN_STOCK|ZERO|NEGATIVE`, resuelto en SQL (`stock-status-filter.ts`). El parámetro antiguo `inStockOnly` se mantiene como alias de `IN_STOCK` hasta que no quede una web que lo envíe.
+- **Filtros del buscador de productos (2026-12-04):** `GET /products?search=…&searchField=ALL|NAME|SKU|BARCODE&searchMatch=CONTAINS|STARTS_WITH|EXACT&categoryId=<uuid>` (`search-filter.ts`, patrones en `common/utils/like.ts`). Sin parámetros busca como siempre (contiene, en nombre, SKU y código de barras); `SKU` mira el SKU base y el de las variantes; todo sin distinguir mayúsculas. En la web van en el panel «Filtros». Test: `test/integration/products-search-field.e2e-spec.ts`.
 
 ## Hecho el 2026-11-25
 - **Lista de documentos de inventario:** `GET /products/inventory-documents` (una fila por documento, con totales; filtros de sucursal, tipo, fechas y búsqueda por número, comentario o SKU). Los documentos y el kardex siguen abriéndose aunque el producto o la sucursal se borren después (`withDeleted` **antes** de los joins).
